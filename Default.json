@@ -1,0 +1,7 @@
+{
+  "url": "Default.html",
+  "startup": "ArticleStudySystem.Frontend.App.Main, ArticleStudySystem.Frontend",
+  "theme": "Bootstrap-4",
+  "sessionTimeout": 300,
+  "debug": true
+}

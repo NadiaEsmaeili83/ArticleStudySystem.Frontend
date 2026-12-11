@@ -1,0 +1,154 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "نادیا اسماعیلی",
+      "email": "nadia@example.test",
+      "role": "پژوهشگر",
+      "password": "123456",
+      "imagePath": ""
+    },
+    {
+      "id": 2,
+      "name": "علی رضایی",
+      "email": "ali@example.test",
+      "role": "پژوهشگر",
+      "password": "123456",
+      "imagePath": ""
+    },
+    {
+      "id": 3,
+      "name": "مدیر سامانه",
+      "email": "admin@example.test",
+      "role": "ادمین",
+      "password": "admin123",
+      "imagePath": ""
+    }
+  ],
+  "categories": [
+    "هوش مصنوعی",
+    "مهندسی نرم‌افزار",
+    "شبکه‌های کامپیوتری",
+    "پایگاه داده"
+  ],
+  "articles": [
+    {
+      "id": 101,
+      "title": "A Survey on Large Language Models",
+      "authors": "Zhao et al.",
+      "year": 2024,
+      "category": "هوش مصنوعی",
+      "visibility": "عمومی",
+      "status": "Active",
+      "ownerId": 1,
+      "doi": "10.1000/llm.2024",
+      "file": "uploads/llm-survey-demo.pdf",
+      "createdAt": "2026-12-07"
+    },
+    {
+      "id": 102,
+      "title": "Software Architecture: A Systematic Review",
+      "authors": "Martin et al.",
+      "year": 2023,
+      "category": "مهندسی نرم‌افزار",
+      "visibility": "خصوصی",
+      "status": "Active",
+      "ownerId": 1,
+      "doi": "",
+      "file": "uploads/architecture-demo.pdf",
+      "createdAt": "2026-12-05"
+    },
+    {
+      "id": 103,
+      "title": "A Practical Study of Computer Networks",
+      "authors": "Chen et al.",
+      "year": 2022,
+      "category": "شبکه‌های کامپیوتری",
+      "visibility": "عمومی",
+      "status": "Suspended",
+      "ownerId": 2,
+      "doi": "",
+      "file": "uploads/networks-demo.pdf",
+      "createdAt": "2026-11-28"
+    }
+  ],
+  "shares": [
+    {
+      "id": 1,
+      "articleId": 102,
+      "from": "نادیا اسماعیلی",
+      "to": "ali@example.test",
+      "level": "Read",
+      "status": "Active",
+      "sharedSummaryTitles": ""
+    },
+    {
+      "id": 2,
+      "articleId": 101,
+      "from": "نادیا اسماعیلی",
+      "to": "ali@example.test",
+      "level": "Edit",
+      "status": "Active",
+      "sharedSummaryTitles": "A Survey on Large Language Models"
+    }
+  ],
+  "readingList": [
+    {
+      "articleId": 101,
+      "title": "A Survey on Large Language Models",
+      "state": "Reading",
+      "userId": 1
+    },
+    {
+      "articleId": 102,
+      "title": "Software Architecture: A Systematic Review",
+      "state": "ToRead",
+      "userId": 1
+    }
+  ],
+  "summaries": [
+    {
+      "articleId": 101,
+      "title": "A Survey on Large Language Models",
+      "text": "این مقاله مروری، روندها و خانواده‌های اصلی مدل‌های زبانی بزرگ را بررسی می‌کند.",
+      "shared": true,
+      "ownerId": 1
+    }
+  ],
+  "notes": [
+    {
+      "articleId": 101,
+      "text": "یادداشت خصوصی نمونه؛ فقط نویسنده آن را می‌بیند.",
+      "ownerId": 1
+    }
+  ],
+  "comments": [
+    {
+      "articleId": 101,
+      "author": "علی رضایی",
+      "text": "بخش مرور ادبیات مفید و منسجم است.",
+      "date": "۱۴۰۵/۰۹/۰۱"
+    }
+  ],
+  "feedback": [
+    {
+      "articleId": 101,
+      "section": "Methodology",
+      "score": 4,
+      "text": "روش دسته‌بندی منابع روشن است.",
+      "userId": 1
+    }
+  ],
+  "notifications": [
+    {
+      "title": "اشتراک مقاله",
+      "text": "مقاله «A Survey on Large Language Models» با شما به اشتراک گذاشته شد.",
+      "read": false
+    },
+    {
+      "title": "ثبت مقاله جدید",
+      "text": "یک مقاله عمومی جدید در سامانه ثبت شده است.",
+      "read": true
+    }
+  ]
+}
