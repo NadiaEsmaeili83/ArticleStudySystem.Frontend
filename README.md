@@ -4,8 +4,7 @@
 - Visual Studio 2026
 - .NET 8 SDK
 - Wisej.NET 4.1.7 و Wisej-4-Hybrid 4.1.7 (مطابق پروژه موجود)
-- فایل Solution: `ArticleStudySystem.sln`
-
+- فایل Solution: ArticleStudySystem.Frontend.sln
 پروژه را باز کنید، Restore NuGet، سپس Build و Run انجام دهید.
 
 ## حساب‌های نمونه رابط کاربری
