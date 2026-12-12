@@ -411,49 +411,132 @@ public class MainPage : Page
     {
         ResetContent(mine ? "مقالات من" : "مقالات عمومی");
         if (_body == null) return;
-        AddText(_body, mine ? "مدیریت مقاله‌های ثبت‌شده توسط شما" : "جستجو و مشاهده مقاله‌های عمومی", 10, 20, 900, 30, 11);
-        searchBox.Text = ""; 
-        searchBox.SetBounds(20, 50, 300, 34); 
+
+        AddText(
+            _body,
+            mine ? "مدیریت مقاله‌های ثبت‌شده توسط شما" : "جستجو و مشاهده مقاله‌های عمومی",
+            10, 20, 900, 30, 11
+        );
+
+        searchBox.Text = "";
+        searchBox.SetBounds(20, 50, 300, 34);
         _body.Controls.Add(searchBox);
-        categoryBox.Items.Clear(); 
-        categoryBox.Items.Add("همه دسته‌ها"); 
-        categoryBox.Items.AddRange(categories.Cast<object>().ToArray()); 
-        categoryBox.SelectedIndex = 0; 
-        categoryBox.SetBounds(335, 50, 180, 34); 
+
+        categoryBox.Items.Clear();
+        categoryBox.Items.Add("همه دسته‌ها");
+        categoryBox.Items.AddRange(categories.Cast<object>().ToArray());
+        categoryBox.SelectedIndex = 0;
+        categoryBox.SetBounds(335, 50, 180, 34);
         _body.Controls.Add(categoryBox);
-        statusBox.Items.Clear(); 
-        statusBox.Items.AddRange(new object[] { "همه وضعیت‌ها", "Active", "Suspended", "Archived" }); 
-        statusBox.SelectedIndex = 0; 
-        statusBox.SetBounds(530, 50, 150, 34); 
+
+        statusBox.Items.Clear();
+
+        if (mine)
+        {
+            statusBox.Items.AddRange(new object[]
+            {
+            "همه وضعیت‌ها",
+            "Active",
+            "Suspended",
+            "Archived"
+            });
+        }
+        else
+        {
+            statusBox.Items.AddRange(new object[]
+            {
+            "همه وضعیت‌ها",
+            "Active"
+            });
+        }
+
+        statusBox.SelectedIndex = 0;
+        statusBox.SetBounds(530, 50, 150, 34);
         _body.Controls.Add(statusBox);
-        yearBox.Items.Clear(); 
-        yearBox.Items.Add("همه سال‌ها"); 
-        foreach (var yr in articles.Select(a => a.Year).Distinct().OrderByDescending(x => x)) yearBox.Items.Add(yr.ToString()); yearBox.SelectedIndex = 0; yearBox.SetBounds(695, 50, 120, 34); _body.Controls.Add(yearBox);
-        var filter = MakeButton("اعمال فیلتر", () => RefreshArticleGrid(mine), true); 
+
+        yearBox.Items.Clear();
+        yearBox.Items.Add("همه سال‌ها");
+
+        foreach (var yr in articles.Select(a => a.Year).Distinct().OrderByDescending(x => x))
+            yearBox.Items.Add(yr.ToString());
+
+        yearBox.SelectedIndex = 0;
+        yearBox.SetBounds(695, 50, 120, 34);
+        _body.Controls.Add(yearBox);
+
+        var filter = MakeButton("اعمال فیلتر", () => RefreshArticleGrid(mine), true);
         filter.SetBounds(825, 48, 120, 38);
         _body.Controls.Add(filter);
-        if (mine && currentRole != "مهمان") 
-        { 
-            var add = MakeButton("＋ ثبت مقاله", () => ShowArticleForm(null)); 
-            add.SetBounds(950, 48, 140, 38); 
-            _body.Controls.Add(add); 
+
+        if (mine && currentRole != "مهمان")
+        {
+            var add = MakeButton("＋ ثبت مقاله", () => ShowArticleForm(null));
+            add.SetBounds(950, 48, 140, 38);
+            _body.Controls.Add(add);
         }
-        var holder = new Panel { Left = 20, Top = 105, Width = 980, Height = 540, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom };
+
+        var holder = new Panel
+        {
+            Left = 20,
+            Top = 105,
+            Width = 980,
+            Height = 540,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left |
+                     AnchorStyles.Right | AnchorStyles.Bottom
+        };
+
         _body.Controls.Add(holder);
-        ConfigureGrid(); 
-        holder.Controls.Add(grid); 
+
+        ConfigureGrid();
+        holder.Controls.Add(grid);
         grid.Dock = DockStyle.Fill;
+
         RefreshArticleGrid(mine);
     }
     private void RefreshArticleGrid(bool mine)
     {
-        var q = articles.Where(a => a.Status != "Archived");
-        if (mine) q = q.Where(a => a.OwnerId == currentUserId);
-        else q = q.Where(a => a.Visibility == "عمومی" && a.Status == "Active");
-        if (!string.IsNullOrWhiteSpace(searchBox.Text)) q = q.Where(a => a.Title.Contains(searchBox.Text, StringComparison.OrdinalIgnoreCase) || a.Authors.Contains(searchBox.Text, StringComparison.OrdinalIgnoreCase));
-        if (categoryBox.SelectedIndex > 0) q = q.Where(a => a.Category == categoryBox.SelectedItem?.ToString());
-        if (statusBox.SelectedIndex > 0) q = q.Where(a => a.Status == statusBox.SelectedItem?.ToString());
-        if (yearBox.SelectedIndex > 0 && int.TryParse(yearBox.SelectedItem?.ToString(), out var selectedYear)) q = q.Where(a => a.Year == selectedYear);
+        IEnumerable<Article> q;
+
+        if (mine)
+        {
+            // نمایش تمام مقالات متعلق به کاربر، حتی مقالات بایگانی‌شده
+            q = articles.Where(a => a.OwnerId == currentUserId);
+        }
+        else
+        {
+            // نمایش فقط مقالات عمومی و فعال
+            q = articles.Where(a =>
+                a.Visibility == "عمومی" &&
+                a.Status == "Active");
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchBox.Text))
+        {
+            string search = searchBox.Text.Trim();
+
+            q = q.Where(a =>
+                a.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                a.Authors.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (categoryBox.SelectedIndex > 0)
+        {
+            string selectedCategory = categoryBox.SelectedItem?.ToString() ?? "";
+            q = q.Where(a => a.Category == selectedCategory);
+        }
+
+        if (statusBox.SelectedIndex > 0)
+        {
+            string selectedStatus = statusBox.SelectedItem?.ToString() ?? "";
+            q = q.Where(a => a.Status == selectedStatus);
+        }
+
+        if (yearBox.SelectedIndex > 0 &&
+            int.TryParse(yearBox.SelectedItem?.ToString(), out var selectedYear))
+        {
+            q = q.Where(a => a.Year == selectedYear);
+        }
+
         BindArticles(q.ToList());
     }
     private void ConfigureGrid()
