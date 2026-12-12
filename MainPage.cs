@@ -134,13 +134,36 @@ public class MainPage : Page
                 Score = x.GetProperty("score").GetInt32(), 
                 Text = x.GetProperty("text").GetString() ?? "" 
             });
-        foreach (var x in data.GetProperty("notifications").EnumerateArray())
+        if (data.TryGetProperty("notifications", out var notificationArray))
+        {
+            foreach (var x in notificationArray.EnumerateArray())
+            {
+                notifications.Add(new NotificationItem
+                {
+                    Title = x.TryGetProperty("title", out var title)
+                        ? title.GetString() ?? ""
+                        : "",
+
+                    Text = x.TryGetProperty("text", out var text)
+                        ? text.GetString() ?? ""
+                        : "",
+
+                    Read = x.TryGetProperty("read", out var read)
+                        && read.ValueKind == JsonValueKind.True,
+
+                    RecipientEmail = x.TryGetProperty("recipientEmail", out var recipient)
+                        ? recipient.GetString() ?? ""
+                        : ""
+                });
+            }
+        }
+        /*foreach (var x in data.GetProperty("notifications").EnumerateArray())
             notifications.Add(new NotificationItem 
             { 
                 Title = x.GetProperty("title").GetString() ?? "", 
                 Text = x.GetProperty("text").GetString() ?? "", 
                 Read = x.GetProperty("read").GetBoolean() 
-            });
+            });*/
     }
 
     private void BuildShell()
@@ -775,13 +798,64 @@ public class MainPage : Page
 
     private void ShowNotifications()
     {
-        ResetContent("اعلان‌ها"); if (_body == null) return;
+        ResetContent("اعلان‌ها");
+
+        if (_body == null)
+            return;
+
+        var myNotifications = notifications
+            .Where(n =>
+                !string.IsNullOrWhiteSpace(n.RecipientEmail) &&
+                n.RecipientEmail.Equals(
+                    currentUserEmail,
+                    StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
         int y = 15;
-        foreach (var n in notifications.Where(n => string.IsNullOrWhiteSpace(n.RecipientEmail) || n.RecipientEmail == currentUserEmail)) { 
-            AddText(_body, (n.Read ? "✓ " : "● ") + n.Title + " — " + n.Text, y, 20, 900, 40, 11, !n.Read); y += 48; }
-        var b = MakeButton("علامت‌گذاری همه به‌عنوان خوانده‌شده", () => { notifications.Where(x => string.IsNullOrWhiteSpace(x.RecipientEmail) || x.RecipientEmail == currentUserEmail).ToList().ForEach(x => x.Read = true); 
-            ShowNotifications(); }); 
-        b.SetBounds(20, y + 10, 240, 38); 
+
+        if (myNotifications.Count == 0)
+        {
+            AddText(
+                _body,
+                "اعلانی برای نمایش وجود ندارد.",
+                y,
+                20,
+                900,
+                40,
+                11
+            );
+
+            return;
+        }
+
+        foreach (var n in myNotifications)
+        {
+            AddText(
+                _body,
+                (n.Read ? "✓ " : "● ") + n.Title + " — " + n.Text,
+                y,
+                20,
+                900,
+                40,
+                11,
+                !n.Read
+            );
+
+            y += 48;
+        }
+
+        var b = MakeButton(
+            "علامت‌گذاری همه به‌عنوان خوانده‌شده",
+            () =>
+            {
+                foreach (var n in myNotifications)
+                    n.Read = true;
+
+                ShowNotifications();
+            }
+        );
+
+        b.SetBounds(20, y + 10, 240, 38);
         _body.Controls.Add(b);
     }
     private void ShowProfile()
@@ -1019,11 +1093,28 @@ public class MainPage : Page
             if (users.Any(x => x.Email.Equals(re.Text.Trim(), StringComparison.OrdinalIgnoreCase))) 
             { MessageBox.Show("این ایمیل قبلاً ثبت شده است."); 
                 return; } 
-            var u = new UserItem { Id = users.Count == 0 ? 1 : users.Max(x => x.Id) + 1, Name = (firstName.Text.Trim() + " " + lastName.Text.Trim()), Email = re.Text.Trim(), Role = "پژوهشگر", Password = rp.Text }; 
-            users.Add(u); 
-            SetSession(u); 
-            notifications.Add(new NotificationItem { Title = "ثبت‌نام کاربر", Text = $"حساب {u.Name} ایجاد شد.", Read = false }); 
-            MessageBox.Show("حساب پژوهشگر در داده‌های نمونه ایجاد شد."); 
+            var u = new UserItem { Id = users.Count == 0 ? 1 : users.Max(x => x.Id) + 1, Name = (firstName.Text.Trim() + " " + lastName.Text.Trim()), Email = re.Text.Trim(), Role = "پژوهشگر", Password = rp.Text };
+            users.Add(u);
+
+            // پیدا کردن ایمیل مدیر سامانه
+            var admin = users.FirstOrDefault(x => x.Role == "ادمین");
+
+            // ارسال اعلان ثبت‌نام فقط برای مدیر
+            if (admin != null)
+            {
+                notifications.Add(new NotificationItem
+                {
+                    Title = "ثبت‌نام کاربر جدید",
+                    Text = $"کاربر جدیدی با نام {u.Name} در سامانه ثبت‌نام کرد.",
+                    Read = false,
+                    RecipientEmail = admin.Email
+                });
+            }
+
+            SetSession(u);
+
+            MessageBox.Show("حساب پژوهشگر در داده‌های نمونه ایجاد شد.");
+
             Navigate("داشبورد");
         }); 
         register.SetBounds(25, 310, 190, 38); 
