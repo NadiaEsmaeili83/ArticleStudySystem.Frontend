@@ -166,6 +166,7 @@ public class MainPage : Page
             });*/
     }
 
+
     private void BuildShell()
     {
         RightToLeft = RightToLeft.Yes;
@@ -191,7 +192,11 @@ public class MainPage : Page
         brand.TextAlign = ContentAlignment.MiddleCenter;
         sidebar.Controls.Add(brand);
 
-        var sub = MakeLabel("سامانه مطالعه، خلاصه‌نویسی و ارزیابی مقالات", 9, Color.FromArgb(205, 175, 220));
+        var sub = MakeLabel(
+            "سامانه مطالعه، خلاصه‌نویسی و ارزیابی مقالات",
+            9,
+            Color.FromArgb(205, 175, 220));
+
         sub.SetBounds(8, 62, 215, 42);
         sub.TextAlign = ContentAlignment.MiddleCenter;
         sidebar.Controls.Add(sub);
@@ -202,23 +207,29 @@ public class MainPage : Page
             Top = 112,
             Width = 215,
             Height = 740,
-            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            Anchor = AnchorStyles.Top |
+                     AnchorStyles.Bottom |
+                     AnchorStyles.Left |
+                     AnchorStyles.Right,
             FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
             AutoScroll = true,
+            AutoScrollMinSize = new Size(280, 0),
+            WrapContents = false,
             Padding = new Padding(0, 6, 0, 0),
             BackColor = Color.FromArgb(21, 18, 27)
         };
+
         sidebar.Controls.Add(_nav);
         _nav.BringToFront();
 
-        var top = new Panel 
-        { 
-            Dock = DockStyle.Top, 
-            Height = 66, 
-            BackColor = Color.FromArgb(33, 26, 43), 
-            Padding = new Padding(8) 
+        var top = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 66,
+            BackColor = Color.FromArgb(33, 26, 43),
+            Padding = new Padding(8)
         };
+
         content.Controls.Add(top);
 
         pageTitle.Font = new Font("Segoe UI", 18, FontStyle.Bold);
@@ -226,15 +237,23 @@ public class MainPage : Page
         pageTitle.Dock = DockStyle.Right;
         pageTitle.Width = 450;
         pageTitle.TextAlign = ContentAlignment.MiddleRight;
+        pageTitle.Visible = top.ClientSize.Width >= 1000;
         top.Controls.Add(pageTitle);
+        top.Resize += (_, __) =>
+        {
+            bool showTitle = top.ClientSize.Width >= 1000;
 
-        headerAvatar = new PictureBox 
-        { 
-            Dock = DockStyle.Left, 
-            Width = 42, 
-            SizeMode = PictureBoxSizeMode.Zoom, 
-            BackColor = Color.FromArgb(53, 38, 64) 
+            pageTitle.Visible = showTitle;
         };
+
+        headerAvatar = new PictureBox
+        {
+            Dock = DockStyle.Left,
+            Width = 42,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.FromArgb(53, 38, 64)
+        };
+
         headerAvatar.Image = CreateCircularAvatar("");
         top.Controls.Add(headerAvatar);
 
@@ -246,11 +265,58 @@ public class MainPage : Page
         userLabel.TextAlign = ContentAlignment.MiddleCenter;
         top.Controls.Add(userLabel);
 
-        var auth = MakeButton("ورود / ثبت‌نام", () => Navigate("ورود و ثبت‌نام"));
+        var auth = MakeButton(
+            "ورود / ثبت‌نام",
+            () => Navigate("ورود و ثبت‌نام"));
+
         auth.Dock = DockStyle.Left;
         auth.Width = 145;
         top.Controls.Add(auth);
+
+        // دکمه باز و بسته کردن منو
+        var menuToggle = new Button
+        {
+            Text = "☰",
+            Width = 48,
+            Height = 42,
+            Dock = DockStyle.Left,
+            BackColor = Color.FromArgb(91, 63, 125),
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 15, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+
+        menuToggle.Click += (_, __) =>
+        {
+            sidebar.Visible = !sidebar.Visible;
+        };
+
+        top.Controls.Add(menuToggle);
+        top.Resize += (_, __) =>
+        {
+            int width = top.ClientSize.Width;
+
+            if (width < 700)
+            {
+                pageTitle.Width = Math.Max(100, width - 260);
+
+                userLabel.Visible = false;
+                headerAvatar.Visible = false;
+
+                auth.Width = 110;
+            }
+            else
+            {
+                pageTitle.Width = 450;
+
+                userLabel.Visible = true;
+                headerAvatar.Visible = true;
+
+                auth.Width = 145;
+            }
+        };
     }
+
     private FlowLayoutPanel? _nav;
     private void RefreshNavigation()
     {
@@ -284,7 +350,7 @@ public class MainPage : Page
         var b = new Button
         {
             Text = text,
-            Width = 205,
+            Width = 280,
             Height = 46,
             TextAlign = ContentAlignment.MiddleCenter,
             BackColor = Color.FromArgb(38, 29, 49),
