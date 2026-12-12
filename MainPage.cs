@@ -2194,35 +2194,208 @@ public class MainPage : Page
         MessageBox.Show("وضعیت مقاله به‌روزرسانی شد.");
         ShowAdmin();
     }
+
     private void ShowReports()
     {
-        ResetContent("گزارش‌های مدیریتی"); 
+        ResetContent("گزارش‌های مدیریتی");
         if (_body == null) return;
-        AddText(_body, "گزارش‌های نمونه بر اساس داده‌های فعلی", 10, 20, 900, 30);
-        int y = 55;
-        AddText(_body, "RPT-01 | تعداد مقالات بر اساس دسته‌بندی", y, 20, 900, 28, 12, true); y += 35;
-        foreach (var c in categories) { AddText(_body, $"{c}: {articles.Count(a => a.Category == c && a.Status == "Active")} مقاله فعال", y, 35, 850, 28); y += 30; }
-        AddText(_body, "RPT-02 | مقالات محبوب و پر اشتراک (فقط Shareهای Active)", y + 10, 20, 900, 30, 12, true); y += 50;
-        foreach (var a in articles.Where(a => a.Status == "Active").OrderByDescending(a => shares.Count(s => s.ArticleId == a.Id && s.Status == "Active")).ThenByDescending(a => a.CreatedAt))
-        { AddText(_body, $"{a.Title}: {shares.Count(s => s.ArticleId == a.Id && s.Status == "Active")} اشتراک فعال", y, 35, 850, 28); y += 28; }
 
-        y += 12;
+        int y = 20;
+
+        AddText(_body, "نمای کلی عملکرد سامانه", y, 20, 900, 32, 16, true);
+        y += 48;
+
+        // کارت‌های آماری
         var active = articles.Where(a => a.Status == "Active").ToList();
-        var pub = active.Count(a => a.Visibility == "عمومی");
-        var priv = active.Count(a => a.Visibility == "خصوصی");
-        var total = Math.Max(1, pub + priv);
-        AddText(_body, "RPT-03 | نسبت مقالات عمومی به خصوصی", y, 20, 900, 28, 12, true); y += 34;
-        AddText(_body, $"عمومی: {pub} مورد ({pub * 100 / total}٪)    |    خصوصی: {priv} مورد ({priv * 100 / total}٪)", y, 35, 850, 28); y += 38;
 
-        AddText(_body, "RPT-04 | نمای کلی تعداد کاربران و مقالات", y, 20, 900, 28, 12, true); y += 34;
-        AddText(_body, $"کاربران ثبت‌نام‌شده: {users.Count}    |    کل مقالات ثبت‌شده: {articles.Count}", y, 35, 850, 28); y += 38;
+        int pub = active.Count(a => a.Visibility == "عمومی");
+        int priv = active.Count(a => a.Visibility == "خصوصی");
 
-        AddText(_body, "RPT-05 | مقالات جدید در هفت روز اخیر", y, 20, 900, 28, 12, true); y += 34;
-        var recent = articles.Where(a => a.Status != "Archived" && IsRecentArticle(a.CreatedAt)).OrderByDescending(a => a.CreatedAt).ToList();
-        AddText(_body, $"تعداد نمونه در بازه هفت‌روزه: {recent.Count}", y, 35, 850, 28); y += 30;
+        AddCard(_body, "کل کاربران ثبت‌نام‌شده", users.Count.ToString(), 20, y);
+        AddCard(_body, "کل مقالات ثبت‌شده", articles.Count.ToString(), 240, y);
+        AddCard(_body, "مقالات عمومی فعال", pub.ToString(), 460, y);
+        AddCard(_body, "مقالات خصوصی فعال", priv.ToString(), 680, y);
+
+        y += 130;
+
+        // RPT-01
+        AddText(_body, "RPT-01 | تعداد مقالات بر اساس دسته‌بندی", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        int categoryX = 20;
+
+        foreach (var c in categories)
+        {
+            int count = active.Count(a => a.Category == c);
+
+            var card = new Panel
+            {
+                Left = categoryX,
+                Top = y,
+                Width = 205,
+                Height = 65,
+                BackColor = Color.FromArgb(33, 26, 43),
+                BorderStyle = BorderStyle.Solid
+            };
+
+            var label = MakeLabel(c, 10, ink, true);
+            label.SetBounds(10, 7, 180, 22);
+
+            var value = MakeLabel($"{count} مقاله فعال", 12, teal, true);
+            value.SetBounds(10, 32, 180, 25);
+
+            card.Controls.Add(label);
+            card.Controls.Add(value);
+            _body.Controls.Add(card);
+
+            categoryX += 220;
+
+            if (categoryX > 680)
+            {
+                categoryX = 20;
+                y += 78;
+            }
+        }
+
+        y += categoryX == 20 ? 85 : 78;
+
+        // RPT-02
+        AddText(_body, "RPT-02 | مقالات محبوب و پر اشتراک", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        var popular = articles
+            .Where(a => a.Status == "Active")
+            .OrderByDescending(a => shares.Count(s =>
+                s.ArticleId == a.Id && s.Status == "Active"))
+            .ThenByDescending(a => a.CreatedAt)
+            .Take(5)
+            .ToList();
+
+        if (popular.Count == 0)
+        {
+            AddText(_body, "مقاله فعالی برای نمایش وجود ندارد.", y, 35, 850, 28);
+            y += 35;
+        }
+
+        foreach (var a in popular)
+        {
+            int shareCount = shares.Count(s =>
+                s.ArticleId == a.Id && s.Status == "Active");
+
+            var row = new Panel
+            {
+                Left = 20,
+                Top = y,
+                Width = 880,
+                Height = 42,
+                BackColor = Color.FromArgb(33, 26, 43)
+            };
+
+            var title = MakeLabel(a.Title, 10, ink, true);
+            title.SetBounds(12, 8, 650, 26);
+
+            var count = MakeLabel($"{shareCount} اشتراک فعال", 10, teal, true);
+            count.SetBounds(670, 8, 195, 26);
+
+            row.Controls.Add(title);
+            row.Controls.Add(count);
+            _body.Controls.Add(row);
+
+            y += 48;
+        }
+
+        y += 15;
+
+        // RPT-03
+        AddText(_body, "RPT-03 | نسبت مقالات عمومی به خصوصی", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        int total = Math.Max(1, pub + priv);
+
+        var ratioPanel = new Panel
+        {
+            Left = 20,
+            Top = y,
+            Width = 880,
+            Height = 65,
+            BackColor = Color.FromArgb(33, 26, 43)
+        };
+
+        var ratioText = MakeLabel(
+            $"عمومی: {pub} مورد ({pub * 100 / total}٪)     |     خصوصی: {priv} مورد ({priv * 100 / total}٪)",
+            11, ink, true);
+
+        ratioText.SetBounds(15, 17, 850, 30);
+        ratioPanel.Controls.Add(ratioText);
+        _body.Controls.Add(ratioPanel);
+
+        y += 85;
+
+        // RPT-04
+        AddText(_body, "RPT-04 | نمای کلی سامانه", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        var overview = new Panel
+        {
+            Left = 20,
+            Top = y,
+            Width = 880,
+            Height = 60,
+            BackColor = Color.FromArgb(33, 26, 43)
+        };
+
+        var overviewText = MakeLabel(
+            $"کاربران ثبت‌نام‌شده: {users.Count}       |       کل مقالات ثبت‌شده: {articles.Count}",
+            11, ink, true);
+
+        overviewText.SetBounds(15, 15, 850, 30);
+        overview.Controls.Add(overviewText);
+        _body.Controls.Add(overview);
+
+        y += 80;
+
+        // RPT-05
+        AddText(_body, "RPT-05 | مقالات جدید در هفت روز اخیر", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        var recent = articles
+            .Where(a => a.Status != "Archived" && IsRecentArticle(a.CreatedAt))
+            .OrderByDescending(a => a.CreatedAt)
+            .ToList();
+
+        AddText(_body, $"تعداد مقالات جدید: {recent.Count}", y, 25, 850, 28, 11, true);
+        y += 38;
+
         foreach (var a in recent)
-        { AddText(_body, $"{a.Title} | مالک: {users.FirstOrDefault(u => u.Id == a.OwnerId)?.Name ?? "نامشخص"} | {a.Category} | {a.CreatedAt}", y, 35, 900, 28); y += 28; }
+        {
+            string owner = users.FirstOrDefault(u => u.Id == a.OwnerId)?.Name ?? "نامشخص";
+
+            var row = new Panel
+            {
+                Left = 20,
+                Top = y,
+                Width = 880,
+                Height = 48,
+                BackColor = Color.FromArgb(33, 26, 43)
+            };
+
+            var articleText = MakeLabel(
+                $"{a.Title}  |  مالک: {owner}  |  دسته‌بندی: {a.Category}",
+                10, ink);
+
+            articleText.SetBounds(12, 10, 850, 28);
+            row.Controls.Add(articleText);
+            _body.Controls.Add(row);
+
+            y += 54;
+        }
+
+        if (recent.Count == 0)
+        {
+            AddText(_body, "در هفت روز اخیر مقاله جدیدی ثبت نشده است.", y, 35, 850, 28);
+        }
     }
+
     private void ShowUsersCategories()
     {
         ResetContent("مدیریت کاربران و دسته‌ها"); 
