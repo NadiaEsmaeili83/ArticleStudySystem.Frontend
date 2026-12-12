@@ -2396,43 +2396,183 @@ public class MainPage : Page
         }
     }
 
+
     private void ShowUsersCategories()
     {
-        ResetContent("مدیریت کاربران و دسته‌ها"); 
+        ResetContent("مدیریت کاربران و دسته‌ها");
         if (_body == null) return;
-        AddText(_body, "کاربران نمونه", 10, 20, 900, 30, 13, true);
-        var g = new DataGridView { Left = 20, Top = 50, Width = 900, Height = 180, DataSource = users.Select(u => new { شناسه = u.Id, نام = u.Name, ایمیل = u.Email, نقش = u.Role }).ToList(), AutoGenerateColumns = true, ReadOnly = true, AllowUserToAddRows = false, RowHeadersVisible = false }; 
+
+        int y = 20;
+
+        // بخش کاربران
+        AddText(_body, "کاربران ثبت‌نام‌شده", y, 20, 900, 32, 14, true);
+        y += 42;
+
+        var g = new DataGridView
+        {
+            Left = 20,
+            Top = y,
+            Width = 900,
+            Height = 190,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            RowHeadersVisible = false,
+            AutoGenerateColumns = true,
+            DataSource = users.Select(u => new
+            {
+                شناسه = u.Id,
+                نام = u.Name,
+                ایمیل = u.Email,
+                نقش = u.Role
+            }).ToList(),
+            BackColor = Color.FromArgb(33, 26, 43)
+        };
+
+        g.DefaultCellStyle.BackColor = Color.FromArgb(33, 26, 43);
+        g.DefaultCellStyle.ForeColor = Color.FromArgb(233, 221, 240);
+        g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(53, 38, 64);
+        g.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+
         _body.Controls.Add(g);
-        AddText(_body, "دسته‌بندی‌ها", 235, 20, 900, 30, 13, true);
-        int y = 275; 
-        foreach (var c in categories) { AddText(_body, "• " + c, y, 30, 500, 28); y += 32; }
-        var userPick = new ComboBox { Left = 20, Top = y + 55, Width = 300, DropDownStyle = ComboBoxStyle.DropDownList }; 
-        foreach (var u in users) userPick.Items.Add(u.Email); if (userPick.Items.Count > 0) userPick.SelectedIndex = 0;
-        var rolePick = new ComboBox { Left = 335, Top = y + 55, Width = 150, DropDownStyle = ComboBoxStyle.DropDownList }; 
-        rolePick.Items.AddRange(new object[] { "پژوهشگر", "ادمین" }); 
-        rolePick.SelectedIndex = 0;
-        var changeRole = MakeButton("تغییر نقش کاربر", () => { if (userPick.SelectedIndex < 0) return; 
-            var target = users[userPick.SelectedIndex]; 
-            if (target.Id == currentUserId && rolePick.SelectedItem?.ToString() != "ادمین") 
-            { MessageBox.Show("نقش ادمین جاری را از این صفحه به پژوهشگر تغییر ندهید."); 
-                return; } 
-            target.Role = rolePick.SelectedItem?.ToString() ?? "پژوهشگر"; 
-            ShowUsersCategories(); }, false); 
-        changeRole.SetBounds(500, y + 53, 160, 38); 
-        _body.Controls.Add(userPick); 
-        _body.Controls.Add(rolePick); 
-        _body.Controls.Add(changeRole);
-        var add = new Button { Text = "افزودن دسته‌بندی", Left = 20, Top = y + 5, Width = 150, Height = 38 }; add.Click += (_, __) => { var name = Microsoft.VisualBasic.Interaction.InputBox("نام دسته‌بندی جدید:", "دسته‌بندی"); 
-            if (!string.IsNullOrWhiteSpace(name) && !categories.Contains(name)) { categories.Add(name); ShowUsersCategories(); } }; 
+
+        y += 215;
+
+        // بخش دسته‌بندی‌ها
+        AddText(_body, "دسته‌بندی‌ها", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        int categoryHeight = Math.Max(65, categories.Count * 30 + 15);
+
+        var categoryPanel = new Panel
+        {
+            Left = 20,
+            Top = y,
+            Width = 880,
+            Height = categoryHeight,
+            BackColor = Color.FromArgb(33, 26, 43),
+            BorderStyle = BorderStyle.Solid
+        };
+
+        int categoryY = 10;
+
+        if (categories.Count == 0)
+        {
+            AddText(categoryPanel, "هنوز دسته‌بندی‌ای ثبت نشده است.",
+                12, 15, 800, 28);
+        }
+        else
+        {
+            foreach (var c in categories)
+            {
+                AddText(categoryPanel, "●  " + c,
+                    categoryY, 15, 800, 27, 10, true);
+
+                categoryY += 30;
+            }
+        }
+
+        _body.Controls.Add(categoryPanel);
+
+        y += categoryHeight + 15;
+
+        // دکمه‌های مدیریت دسته‌بندی
+        var add = MakeButton("افزودن دسته‌بندی", () =>
+        {
+            var name = Microsoft.VisualBasic.Interaction.InputBox(
+                "نام دسته‌بندی جدید:", "دسته‌بندی");
+
+            if (!string.IsNullOrWhiteSpace(name) &&
+                !categories.Contains(name))
+            {
+                categories.Add(name);
+                ShowUsersCategories();
+            }
+        }, false);
+
+        add.SetBounds(20, y, 150, 38);
         _body.Controls.Add(add);
-        var remove = new Button { Text = "حذف دسته‌بندی", Left = 185, Top = y + 5, Width = 150, Height = 38 }; remove.Click += (_, __) => { var name = Microsoft.VisualBasic.Interaction.InputBox("نام دقیق دسته‌بندی برای حذف:", "دسته‌بندی"); 
-            if (categories.Contains(name)) { if (articles.Any(a => a.Category == name)) 
-                { MessageBox.Show("این دسته‌بندی به مقاله متصل است و حذف نمی‌شود."); 
-                    return; } 
-                categories.Remove(name); 
-                ShowUsersCategories(); } }; 
+
+        var remove = MakeButton("حذف دسته‌بندی", () =>
+        {
+            var name = Microsoft.VisualBasic.Interaction.InputBox(
+                "نام دقیق دسته‌بندی برای حذف:", "دسته‌بندی");
+
+            if (categories.Contains(name))
+            {
+                if (articles.Any(a => a.Category == name))
+                {
+                    MessageBox.Show(
+                        "این دسته‌بندی به مقاله متصل است و حذف نمی‌شود.");
+                    return;
+                }
+
+                categories.Remove(name);
+                ShowUsersCategories();
+            }
+        }, false);
+
+        remove.SetBounds(185, y, 150, 38);
         _body.Controls.Add(remove);
+
+        y += 55;
+
+        // بخش تغییر نقش کاربران
+        AddText(_body, "تغییر نقش کاربران", y, 20, 900, 30, 13, true);
+        y += 38;
+
+        var userPick = new ComboBox
+        {
+            Left = 20,
+            Top = y,
+            Width = 300,
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
+
+        foreach (var u in users)
+            userPick.Items.Add(u.Email);
+
+        if (userPick.Items.Count > 0)
+            userPick.SelectedIndex = 0;
+
+        _body.Controls.Add(userPick);
+
+        var rolePick = new ComboBox
+        {
+            Left = 335,
+            Top = y,
+            Width = 150,
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
+
+        rolePick.Items.AddRange(new object[] { "پژوهشگر", "ادمین" });
+        rolePick.SelectedIndex = 0;
+
+        _body.Controls.Add(rolePick);
+
+        var changeRole = MakeButton("تغییر نقش کاربر", () =>
+        {
+            if (userPick.SelectedIndex < 0)
+                return;
+
+            var target = users[userPick.SelectedIndex];
+
+            if (target.Id == currentUserId &&
+                rolePick.SelectedItem?.ToString() != "ادمین")
+            {
+                MessageBox.Show(
+                    "نقش ادمین جاری را از این صفحه به پژوهشگر تغییر ندهید.");
+                return;
+            }
+
+            target.Role = rolePick.SelectedItem?.ToString() ?? "پژوهشگر";
+
+            ShowUsersCategories();
+        }, false);
+
+        changeRole.SetBounds(500, y - 2, 170, 38);
+        _body.Controls.Add(changeRole);
     }
+
     private void ShowAuth()
     {
         ResetContent("ورود و ثبت‌نام"); 
