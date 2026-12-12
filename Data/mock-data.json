@@ -70,6 +70,32 @@
       "doi": "",
       "file": "uploads/networks-demo.pdf",
       "createdAt": "2026-11-28"
+    },
+    {
+      "id": 104,
+      "title": "Database Indexing and Query Optimization",
+      "authors": "Smith et al.",
+      "year": 2024,
+      "category": "پایگاه داده",
+      "visibility": "خصوصی",
+      "status": "Archived",
+      "ownerId": 2,
+      "doi": "10.1000/db.2024",
+      "file": "uploads/database-demo.pdf",
+      "createdAt": "2026-11-20"
+    },
+    {
+      "id": 105,
+      "title": "Deep Learning Applications in Research",
+      "authors": "Brown et al.",
+      "year": 2025,
+      "category": "هوش مصنوعی",
+      "visibility": "عمومی",
+      "status": "Active",
+      "ownerId": 2,
+      "doi": "",
+      "file": "uploads/deep-learning-demo.pdf",
+      "createdAt": "2026-12-09"
     }
   ],
   "shares": [
@@ -90,6 +116,15 @@
       "level": "Edit",
       "status": "Active",
       "sharedSummaryTitles": "A Survey on Large Language Models"
+    },
+    {
+      "id": 3,
+      "articleId": 105,
+      "from": "علی رضایی",
+      "to": "nadia@example.test",
+      "level": "Read",
+      "status": "Revoked",
+      "sharedSummaryTitles": ""
     }
   ],
   "readingList": [
@@ -104,6 +139,18 @@
       "title": "Software Architecture: A Systematic Review",
       "state": "ToRead",
       "userId": 1
+    },
+    {
+      "articleId": 103,
+      "title": "A Practical Study of Computer Networks",
+      "state": "Completed",
+      "userId": 2
+    },
+    {
+      "articleId": 105,
+      "title": "Deep Learning Applications in Research",
+      "state": "Reading",
+      "userId": 2
     }
   ],
   "summaries": [
@@ -113,6 +160,34 @@
       "text": "این مقاله مروری، روندها و خانواده‌های اصلی مدل‌های زبانی بزرگ را بررسی می‌کند.",
       "shared": true,
       "ownerId": 1
+    },
+    {
+      "articleId": 101,
+      "title": "یادداشت تحلیلی مدل‌های زبانی",
+      "text": "در این خلاصه، تفاوت معماری مدل‌ها، روش‌های آموزش و کاربردهای پژوهشی آن‌ها بررسی شده است.",
+      "shared": false,
+      "ownerId": 1
+    },
+    {
+      "articleId": 102,
+      "title": "مرور معماری نرم‌افزار",
+      "text": "این مقاله رویکردهای مختلف طراحی معماری نرم‌افزار و معیارهای ارزیابی آن‌ها را بررسی می‌کند.",
+      "shared": false,
+      "ownerId": 1
+    },
+    {
+      "articleId": 103,
+      "title": "خلاصه شبکه‌های کامپیوتری",
+      "text": "این مطالعه مفاهیم اصلی شبکه‌های کامپیوتری و روش‌های ارزیابی عملکرد آن‌ها را مرور می‌کند.",
+      "shared": false,
+      "ownerId": 2
+    },
+    {
+      "articleId": 105,
+      "title": "کاربردهای یادگیری عمیق",
+      "text": "این مقاله کاربردهای یادگیری عمیق در تحلیل داده‌ها و پژوهش‌های علمی را بررسی می‌کند.",
+      "shared": false,
+      "ownerId": 2
     }
   ],
   "notes": [
@@ -120,6 +195,16 @@
       "articleId": 101,
       "text": "یادداشت خصوصی نمونه؛ فقط نویسنده آن را می‌بیند.",
       "ownerId": 1
+    },
+    {
+      "articleId": 102,
+      "text": "نکته شخصی درباره مقایسه معماری‌های نرم‌افزاری.",
+      "ownerId": 1
+    },
+    {
+      "articleId": 103,
+      "text": "یادداشت خصوصی علی درباره روش آزمایش شبکه.",
+      "ownerId": 2
     }
   ],
   "comments": [
@@ -128,6 +213,18 @@
       "author": "علی رضایی",
       "text": "بخش مرور ادبیات مفید و منسجم است.",
       "date": "۱۴۰۵/۰۹/۰۱"
+    },
+    {
+      "articleId": 102,
+      "author": "نادیا اسماعیلی",
+      "text": "مقایسه معماری‌ها می‌تواند برای طراحی سامانه مفید باشد.",
+      "date": "۱۴۰۵/۰۹/۰۲"
+    },
+    {
+      "articleId": 103,
+      "author": "علی رضایی",
+      "text": "نتایج آزمایش‌ها نیاز به بررسی بیشتری دارند.",
+      "date": "۱۴۰۵/۰۸/۲۸"
     }
   ],
   "feedback": [
@@ -137,18 +234,53 @@
       "score": 4,
       "text": "روش دسته‌بندی منابع روشن است.",
       "userId": 1
+    },
+    {
+      "articleId": 102,
+      "section": "Introduction",
+      "score": 5,
+      "text": "مقدمه و بیان مسئله ساختار مناسبی دارند.",
+      "userId": 2
+    },
+    {
+      "articleId": 103,
+      "section": "Results",
+      "score": 3,
+      "text": "بخش نتایج نیاز به توضیح بیشتری دارد.",
+      "userId": 2
+    },
+    {
+      "articleId": 105,
+      "section": "Conclusion",
+      "score": 4,
+      "text": "جمع‌بندی مقاله مناسب است.",
+      "userId": 2
     }
   ],
   "notifications": [
     {
       "title": "اشتراک مقاله",
       "text": "مقاله «A Survey on Large Language Models» با شما به اشتراک گذاشته شد.",
-      "read": false
+      "read": false,
+      "recipientEmail": "ali@example.test"
     },
     {
       "title": "ثبت مقاله جدید",
       "text": "یک مقاله عمومی جدید در سامانه ثبت شده است.",
-      "read": true
+      "read": true,
+      "recipientEmail": "admin@example.test"
+    },
+    {
+      "title": "اشتراک مقاله",
+      "text": "مقاله «Software Architecture: A Systematic Review» با شما به اشتراک گذاشته شد.",
+      "read": false,
+      "recipientEmail": "ali@example.test"
+    },
+    {
+      "title": "لغو اشتراک",
+      "text": "دسترسی شما به مقاله «Deep Learning Applications in Research» لغو شد.",
+      "read": true,
+      "recipientEmail": "nadia@example.test"
     }
   ]
 }
