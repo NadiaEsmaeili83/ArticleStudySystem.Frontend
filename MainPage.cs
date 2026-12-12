@@ -2119,45 +2119,193 @@ public class MainPage : Page
         b.SetBounds(20, y + 10, 240, 38);
         _body.Controls.Add(b);
     }
+
     private void ShowProfile()
     {
-        ResetContent("پروفایل"); 
+        ResetContent("پروفایل");
         if (_body == null) return;
-        AddText(_body, "اطلاعات حساب کاربری", 15, 20, 900, 30, 14, true);
-        var me = users.FirstOrDefault(x => x.Id == currentUserId); 
+
+        var me = users.FirstOrDefault(x => x.Id == currentUserId);
         if (me == null) return;
-        var name = new TextBox { Text = me.Name, Left = 20, Top = 60, Width = 350 };
-        var email = new TextBox { Text = me.Email, Left = 20, Top = 105, Width = 350 };
-        _body.Controls.Add(name); _body.Controls.Add(email);
-        var avatar = new PictureBox { Left = 20, Top = 145, Width = 88, Height = 88, SizeMode = PictureBoxSizeMode.Zoom, BorderStyle = BorderStyle.None }; 
-        avatar.Image = CreateCircularAvatar(me.ImagePath);
-        _body.Controls.Add(avatar);
-        var imageInfo = MakeLabel(string.IsNullOrWhiteSpace(me.ImagePath) ? "تصویر پروفایل: تصویر پیش‌فرض" : "تصویر پروفایل: " + me.ImagePath, 9); 
-        imageInfo.SetBounds(125, 145, 500, 28); 
-        _body.Controls.Add(imageInfo);
-        var imageUpload = new Upload { Text = "انتخاب تصویر پروفایل", AllowedFileTypes = ".png,.jpg,.jpeg", MaxFileSize = 2 * 1024 * 1024, Width = 240, Height = 42 };
-        imageUpload.Uploading += (_, e) => { 
-            if (e.FileSizes.Any(size => size > 2 * 1024 * 1024)) { 
-                e.Cancel = true; 
-                MessageBox.Show("حجم تصویر باید حداکثر ۲ مگابایت باشد."); } };
-        imageUpload.Uploaded += (_, e) => { 
-            if (e.Files.Count == 0) return; 
-            var posted = e.Files[0]; 
-            var ext = Path.GetExtension(posted.FileName).ToLowerInvariant(); 
-            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") 
-            { MessageBox.Show("فقط PNG و JPG مجاز است."); 
-                return; } 
-            var dir = Application.MapPath("uploads/profiles"); 
-            Directory.CreateDirectory(dir); 
-            var file = Guid.NewGuid().ToString("N") + ext; var fullPath = Path.Combine(dir, file); 
-            posted.SaveAs(fullPath); 
-            me.ImagePath = "uploads/profiles/" + file; imageInfo.Text = "تصویر پروفایل: " + me.ImagePath; avatar.Image = CreateCircularAvatar(me.ImagePath); 
-            RefreshHeaderAvatar(); 
+
+        Color cardColor = Color.FromArgb(33, 26, 43);
+        Color mutedColor = Color.FromArgb(205, 190, 215);
+
+        AddText(_body, "مدیریت اطلاعات حساب کاربری", 15, 20, 900, 35, 15, true);
+
+        // کارت اطلاعات حساب
+        var infoCard = new Panel
+        {
+            Left = 20,
+            Top = 65,
+            Width = 650,
+            Height = 145,
+            BackColor = cardColor,
+            BorderStyle = BorderStyle.Solid
         };
-        imageUpload.SetBounds(125, 180, 240, 42); _body.Controls.Add(imageUpload);
-        var removeImage = MakeButton("حذف تصویر", () => { me.ImagePath = ""; imageInfo.Text = "تصویر پروفایل: تصویر پیش‌فرض"; avatar.Image = CreateCircularAvatar(""); RefreshHeaderAvatar(); }, false); removeImage.SetBounds(380, 180, 120, 38); _body.Controls.Add(removeImage);
-        var b = MakeButton("ذخیره پروفایل", () => { if (string.IsNullOrWhiteSpace(name.Text) || !email.Text.Contains("@")) { MessageBox.Show("نام و ایمیل معتبر وارد کنید."); return; } if (users.Any(x => x.Id != me.Id && x.Email.Equals(email.Text, StringComparison.OrdinalIgnoreCase))) { MessageBox.Show("این ایمیل قبلاً ثبت شده است."); return; } me.Name = name.Text.Trim(); me.Email = email.Text.Trim(); currentUserName = me.Name; currentUserEmail = me.Email; userLabel.Text = currentUserName; RefreshHeaderAvatar(); MessageBox.Show("پروفایل در داده‌های نمونه به‌روزرسانی شد."); }); b.SetBounds(20, 230, 150, 38); _body.Controls.Add(b);
+
+        var nameLabel = MakeLabel("نام و نام خانوادگی", 10, mutedColor, true);
+        nameLabel.SetBounds(20, 15, 250, 25);
+        infoCard.Controls.Add(nameLabel);
+
+        var name = new TextBox
+        {
+            Text = me.Name,
+            Left = 20,
+            Top = 43,
+            Width = 580,
+            Height = 32
+        };
+        infoCard.Controls.Add(name);
+
+        var emailLabel = MakeLabel("آدرس ایمیل", 10, mutedColor, true);
+        emailLabel.SetBounds(20, 82, 250, 25);
+        infoCard.Controls.Add(emailLabel);
+
+        var email = new TextBox
+        {
+            Text = me.Email,
+            Left = 20,
+            Top = 108,
+            Width = 580,
+            Height = 30
+        };
+        infoCard.Controls.Add(email);
+
+        _body.Controls.Add(infoCard);
+
+        // کارت تصویر پروفایل
+        var imageCard = new Panel
+        {
+            Left = 20,
+            Top = 225,
+            Width = 650,
+            Height = 190,
+            BackColor = cardColor,
+            BorderStyle = BorderStyle.Solid
+        };
+
+        AddText(imageCard, "تصویر پروفایل", 12, 20, 550, 28, 12, true);
+
+        var avatar = new PictureBox
+        {
+            Left = 20,
+            Top = 48,
+            Width = 88,
+            Height = 88,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BorderStyle = BorderStyle.None
+        };
+
+        avatar.Image = CreateCircularAvatar(me.ImagePath);
+        imageCard.Controls.Add(avatar);
+
+        var imageInfo = MakeLabel(
+            string.IsNullOrWhiteSpace(me.ImagePath)
+                ? "تصویر پیش‌فرض"
+                : "تصویر انتخاب‌شده: " + me.ImagePath,
+            9,
+            mutedColor);
+
+        imageInfo.SetBounds(125, 52, 480, 28);
+        imageCard.Controls.Add(imageInfo);
+
+        var imageUpload = new Upload
+        {
+            Text = "انتخاب تصویر جدید",
+            AllowedFileTypes = ".png,.jpg,.jpeg",
+            MaxFileSize = 2 * 1024 * 1024,
+            Width = 210,
+            Height = 38
+        };
+
+        imageUpload.Uploading += (_, e) =>
+        {
+            if (e.FileSizes.Any(size => size > 2 * 1024 * 1024))
+            {
+                e.Cancel = true;
+                MessageBox.Show("حجم تصویر باید حداکثر ۲ مگابایت باشد.");
+            }
+        };
+
+        imageUpload.Uploaded += (_, e) =>
+        {
+            if (e.Files.Count == 0) return;
+
+            var posted = e.Files[0];
+            var ext = Path.GetExtension(posted.FileName).ToLowerInvariant();
+
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg")
+            {
+                MessageBox.Show("فقط PNG و JPG مجاز است.");
+                return;
+            }
+
+            var dir = Application.MapPath("uploads/profiles");
+            Directory.CreateDirectory(dir);
+
+            var file = Guid.NewGuid().ToString("N") + ext;
+            var fullPath = Path.Combine(dir, file);
+
+            posted.SaveAs(fullPath);
+
+            me.ImagePath = "uploads/profiles/" + file;
+            imageInfo.Text = "تصویر انتخاب‌شده: " + me.ImagePath;
+            avatar.Image = CreateCircularAvatar(me.ImagePath);
+
+            RefreshHeaderAvatar();
+        };
+
+        imageUpload.SetBounds(125, 88, 210, 38);
+        imageCard.Controls.Add(imageUpload);
+
+        var removeImage = MakeButton("حذف تصویر", () =>
+        {
+            me.ImagePath = "";
+            imageInfo.Text = "تصویر پیش‌فرض";
+            avatar.Image = CreateCircularAvatar("");
+            RefreshHeaderAvatar();
+        }, false);
+
+        removeImage.SetBounds(350, 88, 120, 38);
+        imageCard.Controls.Add(removeImage);
+
+        _body.Controls.Add(imageCard);
+
+        // دکمه ذخیره
+        var saveButton = MakeButton("ذخیره تغییرات", () =>
+        {
+            if (string.IsNullOrWhiteSpace(name.Text) ||
+                !email.Text.Contains("@"))
+            {
+                MessageBox.Show("نام و ایمیل معتبر وارد کنید.");
+                return;
+            }
+
+            if (users.Any(x =>
+                x.Id != me.Id &&
+                x.Email.Equals(email.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show("این ایمیل قبلاً ثبت شده است.");
+                return;
+            }
+
+            me.Name = name.Text.Trim();
+            me.Email = email.Text.Trim();
+
+            currentUserName = me.Name;
+            currentUserEmail = me.Email;
+            userLabel.Text = currentUserName;
+
+            RefreshHeaderAvatar();
+
+            MessageBox.Show("پروفایل در داده‌های نمونه به‌روزرسانی شد.");
+        });
+
+        saveButton.SetBounds(20, 435, 160, 42);
+        _body.Controls.Add(saveButton);
     }
+
     private void ShowAdmin()
     {
         ResetContent("مدیریت سامانه"); 
