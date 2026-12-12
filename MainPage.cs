@@ -575,47 +575,214 @@ public class MainPage : Page
         p.Controls.Add(g);
     }
 
+
     private void ShowArticleDetails()
     {
         ResetContent("جزئیات مقاله");
-        if (_body == null) return;
-        var a = articles.FirstOrDefault(x => x.Id == selectedArticleId) ?? articles.FirstOrDefault();
-        if (a == null) 
-        { AddText(_body, "مقاله‌ای برای نمایش وجود ندارد.", 20); 
-            return; }
-        if (a.Status == "Archived" || a.Status == "Suspended" && a.OwnerId != currentUserId) 
-        { AddText(_body, "این مقاله در حال حاضر در دسترس نیست.", 20); 
-            return; }
-        bool owner = a.OwnerId == currentUserId && currentUserId > 0; 
-        bool sharedAccess = shares.Any(x => x.ArticleId == a.Id && x.To == currentUserEmail && x.Status == "Active");
-        if (a.Visibility == "خصوصی" && !owner && !sharedAccess) 
-        { AddText(_body, "این مقاله خصوصی است و دسترسی شما به آن مجاز نیست.", 20); 
-            return; }
-        AddText(_body, a.Title, 15, 20, 900, 40, 16, true);
-        AddText(_body, $"نویسندگان: {a.Authors}     |     سال انتشار: {a.Year}     |     دسته: {a.Category}", 65);
-        AddText(_body, $"وضعیت: {a.Status}     |     دسترسی: {a.Visibility}     |     DOI: {(string.IsNullOrWhiteSpace(a.Doi) ? "ثبت نشده" : a.Doi)}", 100);
-        AddText(_body, $"فایل مقاله: {(string.IsNullOrWhiteSpace(a.File) ? "فایلی بارگذاری نشده است" : a.File)}", 135);
-        var row = new FlowLayoutPanel { Left = 15, Top = 180, Width = 950, Height = 55 };
-        row.Controls.Add(MakeButton("افزودن به مطالعه", () => { if (currentRole == "مهمان") 
-            { Navigate("ورود و ثبت‌نام"); 
-                return; } 
-            if (!reading.Any(x => x.ArticleId == a.Id && x.UserId == currentUserId)) reading.Add(new ReadingItem { ArticleId = a.Id, UserId = currentUserId, Title = a.Title, State = "ToRead" }); MessageBox.Show("مقاله به فهرست مطالعه اضافه شد."); }));
-        if (!string.IsNullOrWhiteSpace(a.File)) row.Controls.Add(MakeButton("دریافت فایل", () => { if (a.File.StartsWith("uploads/")) { var fullPath = Application.MapPath(a.File); if (File.Exists(fullPath)) Application.DownloadAndOpen("_blank", fullPath, Path.GetFileName(fullPath)); else MessageBox.Show("فایل روی مسیر پروژه پیدا نشد."); } else MessageBox.Show("برای این رکورد نمونه، فایل واقعی بارگذاری نشده است."); }, false));
-        if (currentUserId > 0 && a.Visibility == "عمومی") { row.Controls.Add(MakeButton("ثبت نظر", () => ShowCommentForm(a), false)); row.Controls.Add(MakeButton("ثبت بازخورد", () => ShowFeedbackForm(a), false)); }
-        if (owner || shares.Any(sh => sh.ArticleId == a.Id && sh.To == currentUserEmail && sh.Status == "Active" && sh.Level == "Edit")) row.Controls.Add(MakeButton("ویرایش مقاله", () => ShowArticleForm(a), false));
-        if (owner) { row.Controls.Add(MakeButton("اشتراک‌گذاری مقاله", () => ShowShareForm(a), false)); row.Controls.Add(MakeButton("بایگانی مقاله", () => ArchiveArticle(a), false)); }
+
+        if (_body == null)
+            return;
+
+        var a = articles.FirstOrDefault(x => x.Id == selectedArticleId)
+                ?? articles.FirstOrDefault();
+
+        if (a == null)
+        {
+            AddText(_body, "مقاله‌ای برای نمایش وجود ندارد.", 20);
+            return;
+        }
+
+        // بررسی وضعیت و مالکیت مقاله
+        bool owner = currentUserId > 0 &&
+                     a.OwnerId == currentUserId;
+
+        if (a.Status == "Archived" ||
+            (a.Status == "Suspended" && !owner))
+        {
+            AddText(_body, "این مقاله در حال حاضر در دسترس نیست.", 20);
+            return;
+        }
+
+        // بررسی دسترسی اشتراکی
+        bool sharedAccess = currentUserId > 0 &&
+            shares.Any(x =>
+                x.ArticleId == a.Id &&
+                x.To.Equals(
+                    currentUserEmail,
+                    StringComparison.OrdinalIgnoreCase) &&
+                x.Status == "Active");
+
+        // بررسی دسترسی به مقاله خصوصی
+        if (a.Visibility == "خصوصی" && !owner && !sharedAccess)
+        {
+            AddText(
+                _body,
+                "این مقاله خصوصی است و دسترسی شما به آن مجاز نیست.",
+                20);
+            return;
+        }
+
+        // بررسی امکان ویرایش
+        bool canEdit = owner ||
+            shares.Any(sh =>
+                sh.ArticleId == a.Id &&
+                sh.To.Equals(
+                    currentUserEmail,
+                    StringComparison.OrdinalIgnoreCase) &&
+                sh.Status == "Active" &&
+                sh.Level == "Edit");
+
+        // کاربران واردشده‌ای که به مقاله دسترسی دارند
+        bool canComment = currentUserId > 0 &&
+                          (owner ||
+                           a.Visibility == "عمومی" ||
+                           sharedAccess);
+
+        // نمایش اطلاعات مقاله
+        AddText(
+            _body,
+            a.Title,
+            15, 20, 900, 40, 16, true);
+
+        AddText(
+            _body,
+            $"نویسندگان: {a.Authors}     |     سال انتشار: {a.Year}     |     دسته: {a.Category}",
+            65);
+
+        AddText(
+            _body,
+            $"وضعیت: {a.Status}     |     دسترسی: {a.Visibility}     |     DOI: {(string.IsNullOrWhiteSpace(a.Doi) ? "ثبت نشده" : a.Doi)}",
+            100);
+
+        AddText(
+            _body,
+            $"فایل مقاله: {(string.IsNullOrWhiteSpace(a.File) ? "فایلی بارگذاری نشده است" : a.File)}",
+            135);
+
+        // ردیف دکمه‌ها
+        var row = new FlowLayoutPanel
+        {
+            Left = 15,
+            Top = 180,
+            Width = _body.ClientSize.Width - 30,
+            Height = 105,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            AutoScroll = false
+        };
+
+        // افزودن به فهرست مطالعه
+        row.Controls.Add(MakeButton("افزودن به مطالعه", () =>
+        {
+            if (currentRole == "مهمان")
+            {
+                Navigate("ورود و ثبت‌نام");
+                return;
+            }
+
+            if (!reading.Any(x =>
+                x.ArticleId == a.Id &&
+                x.UserId == currentUserId))
+            {
+                reading.Add(new ReadingItem
+                {
+                    ArticleId = a.Id,
+                    UserId = currentUserId,
+                    Title = a.Title,
+                    State = "ToRead"
+                });
+
+                MessageBox.Show("مقاله به فهرست مطالعه اضافه شد.");
+            }
+            else
+            {
+                MessageBox.Show("این مقاله قبلاً به فهرست مطالعه اضافه شده است.");
+            }
+        }));
+
+        // دریافت فایل مقاله
+        if (!string.IsNullOrWhiteSpace(a.File))
+        {
+            row.Controls.Add(MakeButton("دریافت فایل", () =>
+            {
+                if (a.File.StartsWith("uploads/"))
+                {
+                    var fullPath = Application.MapPath(a.File);
+
+                    if (File.Exists(fullPath))
+                    {
+                        Application.DownloadAndOpen(
+                            "_blank",
+                            fullPath,
+                            Path.GetFileName(fullPath));
+                    }
+                    else
+                    {
+                        MessageBox.Show("فایل روی مسیر پروژه پیدا نشد.");
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "برای این رکورد نمونه، فایل واقعی بارگذاری نشده است.");
+                }
+            }, false));
+        }
+
+        // ثبت نظر و بازخورد برای کاربران مجاز
+        if (canComment)
+        {
+            row.Controls.Add(MakeButton(
+                "ثبت نظر",
+                () => ShowCommentForm(a),
+                false));
+
+            row.Controls.Add(MakeButton(
+                "ثبت بازخورد",
+                () => ShowFeedbackForm(a),
+                false));
+        }
+
+        // ویرایش مقاله توسط مالک یا گیرنده دارای دسترسی Edit
+        if (canEdit)
+        {
+            row.Controls.Add(MakeButton(
+                "ویرایش مقاله",
+                () => ShowArticleForm(a),
+                false));
+        }
+
+        // عملیات مخصوص مالک مقاله
+        if (owner)
+        {
+            row.Controls.Add(MakeButton(
+                "اشتراک‌گذاری مقاله",
+                () => ShowShareForm(a),
+                false));
+
+            // بایگانی فقط برای مقاله فعال
+            if (a.Status == "Active")
+            {
+                row.Controls.Add(MakeButton(
+                    "بایگانی مقاله",
+                    () => ArchiveArticle(a),
+                    false));
+            }
+        }
+
         _body.Controls.Add(row);
-        // تعیین خلاصه‌هایی که کاربر بر اساس مالکیت یا اشتراک مجاز به مشاهده آن‌هاست
+
+        // تعیین خلاصه‌های قابل مشاهده
         var permittedSummaries = summaries
             .Where(sm =>
                 sm.ArticleId == a.Id &&
                 (
-                    // مالک مقاله فقط خلاصه‌های متعلق به خودش را می‌بیند.
+                    // مالک فقط خلاصه‌های متعلق به خودش را می‌بیند
                     (owner && sm.OwnerId == currentUserId)
 
                     ||
 
-                    // گیرنده اشتراک فقط خلاصه‌های انتخاب‌شده توسط مالک را می‌بیند.
+                    // گیرنده فقط خلاصه‌های انتخاب‌شده توسط مالک را می‌بیند
                     shares.Any(sh =>
                         sh.ArticleId == a.Id &&
                         sh.To.Equals(
@@ -632,95 +799,407 @@ public class MainPage : Page
             )
             .ToList();
 
-        int sectionY = 250;
+        int sectionY = 305;
+
         if (permittedSummaries.Count > 0)
         {
-            AddText(_body, "خلاصه‌های در دسترس", sectionY, 20, 900, 30, 13, true);
+            AddText(
+                _body,
+                "خلاصه‌های در دسترس",
+                sectionY, 20, 900, 30, 13, true);
+
             sectionY += 38;
+
             foreach (var sm in permittedSummaries)
             {
-                AddText(_body, sm.Title, sectionY, 25, 900, 24, 11, true);
+                AddText(
+                    _body,
+                    sm.Title,
+                    sectionY, 25, 900, 24, 11, true);
+
                 sectionY += 26;
-                AddText(_body, sm.Text, sectionY, 25, 900, 58, 10);
+
+                AddText(
+                    _body,
+                    sm.Text,
+                    sectionY, 25, 900, 58, 10);
+
                 sectionY += 68;
             }
         }
 
+        // نمایش نظرهای ثبت‌شده
         sectionY += 8;
-        AddText(_body, "نظرهای ثبت‌شده", sectionY, 20, 900, 30, 13, true);
+
+        AddText(
+            _body,
+            "نظرهای ثبت‌شده",
+            sectionY, 20, 900, 30, 13, true);
+
         sectionY += 38;
-        var articleComments = comments.Where(x => x.ArticleId == a.Id).ToList();
+
+        var articleComments = comments
+            .Where(x => x.ArticleId == a.Id)
+            .ToList();
+
         if (articleComments.Count == 0)
         {
-            AddText(_body, "هنوز نظری برای این مقاله ثبت نشده است.", sectionY, 25, 900, 28, 10);
+            AddText(
+                _body,
+                "هنوز نظری برای این مقاله ثبت نشده است.",
+                sectionY, 25, 900, 28, 10);
+
             sectionY += 34;
         }
         else
         {
             foreach (var c in articleComments)
             {
-                AddText(_body, $"{c.Author} ـ {c.Date}: {c.Text}", sectionY, 25, 900, 48, 10);
+                AddText(
+                    _body,
+                    $"{c.Author} ـ {c.Date}: {c.Text}",
+                    sectionY, 25, 900, 48, 10);
+
                 sectionY += 52;
             }
         }
 
+        // نمایش بازخوردهای ساختاریافته
         sectionY += 8;
-        AddText(_body, "بازخوردهای ساختاریافته", sectionY, 20, 900, 30, 13, true);
+
+        AddText(
+            _body,
+            "بازخوردهای ساختاریافته",
+            sectionY, 20, 900, 30, 13, true);
+
         sectionY += 38;
-        var articleFeedback = feedback.Where(x => x.ArticleId == a.Id).ToList();
+
+        var articleFeedback = feedback
+            .Where(x => x.ArticleId == a.Id)
+            .ToList();
+
         if (articleFeedback.Count == 0)
         {
-            AddText(_body, "هنوز بازخوردی برای این مقاله ثبت نشده است.", sectionY, 25, 900, 28, 10);
+            AddText(
+                _body,
+                "هنوز بازخوردی برای این مقاله ثبت نشده است.",
+                sectionY, 25, 900, 28, 10);
         }
         else
         {
-            foreach (var f in articleFeedback)
+            foreach (var fb in articleFeedback)
             {
-                AddText(_body, $"{f.Section} | امتیاز {f.Score}/5: {f.Text}", sectionY, 25, 900, 48, 10);
+                AddText(
+                    _body,
+                    $"{fb.Section} | امتیاز {fb.Score}/5: {fb.Text}",
+                    sectionY, 25, 900, 48, 10);
+
                 sectionY += 52;
             }
         }
     }
 
+
     private bool CanEditArticle(Article article) => article.OwnerId == currentUserId || shares.Any(sh => sh.ArticleId == article.Id && sh.To == currentUserEmail && sh.Status == "Active" && sh.Level == "Edit");
+
     private void ShowArticleForm(Article? article)
     {
-        if (currentUserId <= 0 || (article != null && !CanEditArticle(article))) { MessageBox.Show("برای ویرایش این مقاله به مالکیت یا سطح دسترسی Edit نیاز دارید."); return; }
-        var title = new TextBox { Text = article?.Title ?? "", Width = 420 };
-        var authors = new TextBox { Text = article?.Authors ?? "", Width = 420 };
-        var year = new TextBox { Text = (article?.Year ?? 1405).ToString(), Width = 120 };
-        var cat = new ComboBox { Width = 220 }; cat.Items.AddRange(categories.Cast<object>().ToArray()); if (article != null) cat.SelectedItem = article.Category; else if (cat.Items.Count > 0) cat.SelectedIndex = 0;
-        var vis = new ComboBox { Width = 150 }; vis.Items.AddRange(new object[] { "خصوصی", "عمومی" }); vis.SelectedItem = article?.Visibility ?? "خصوصی";
-        var doi = new TextBox { Text = article?.Doi ?? "", Width = 300 };
+        if (currentUserId <= 0 ||
+            (article != null && !CanEditArticle(article)))
+        {
+            MessageBox.Show("برای ویرایش این مقاله به مالکیت یا سطح دسترسی Edit نیاز دارید.");
+            return;
+        }
+
+        // رنگ‌بندی فرم
+        Color formBack = Color.FromArgb(35, 38, 48);
+        Color inputBack = Color.FromArgb(55, 59, 72);
+        Color textColor = Color.FromArgb(240, 240, 245);
+        Color mutedColor = Color.FromArgb(190, 195, 205);
+
+        // کنترل‌های ورودی
+        var title = new TextBox
+        {
+            Text = article?.Title ?? "",
+            Width = 420,
+            Height = 32
+        };
+
+        var authors = new TextBox
+        {
+            Text = article?.Authors ?? "",
+            Width = 420,
+            Height = 32
+        };
+
+        var year = new TextBox
+        {
+            Text = (article?.Year ?? 1405).ToString(),
+            Width = 150,
+            Height = 32
+        };
+
+        var cat = new ComboBox
+        {
+            Width = 240,
+            Height = 32
+        };
+
+        cat.Items.AddRange(categories.Cast<object>().ToArray());
+
+        if (article != null)
+            cat.SelectedItem = article.Category;
+        else if (cat.Items.Count > 0)
+            cat.SelectedIndex = 0;
+
+        var vis = new ComboBox
+        {
+            Width = 180,
+            Height = 32
+        };
+
+        vis.Items.AddRange(new object[] { "خصوصی", "عمومی" });
+        vis.SelectedItem = article?.Visibility ?? "خصوصی";
+
+        var doi = new TextBox
+        {
+            Text = article?.Doi ?? "",
+            Width = 320,
+            Height = 32
+        };
+
+        // تنظیم رنگ ورودی‌ها
+        foreach (var input in new Control[]
+        {
+        title, authors, year, cat, vis, doi
+        })
+        {
+            input.BackColor = inputBack;
+            input.ForeColor = textColor;
+            input.Font = new Font("Tahoma", 10);
+        }
+
+        // مدیریت فایل مقاله
         string selectedFile = article?.File ?? "";
-        var fileLabel = MakeLabel(string.IsNullOrWhiteSpace(selectedFile) ? "فایلی انتخاب نشده است" : "فایل فعلی: " + selectedFile, 9);
-        var fileUpload = new Upload { Text = "انتخاب فایل PDF یا DOCX", AllowedFileTypes = ".pdf,.docx", MaxFileSize = 5 * 1024 * 1024, Width = 360, Height = 42 };
-        fileUpload.Uploading += (_, e) => { if (e.FileSizes.Any(size => size > 5 * 1024 * 1024)) { e.Cancel = true; MessageBox.Show("حداکثر حجم فایل ۵ مگابایت است."); } };
-        fileUpload.Uploaded += (_, e) => { if (e.Files.Count == 0) return; var posted = e.Files[0]; var ext = Path.GetExtension(posted.FileName).ToLowerInvariant(); if (ext != ".pdf" && ext != ".docx") { MessageBox.Show("فقط فایل PDF و DOCX مجاز است."); return; } var uploadDir = Application.MapPath("uploads/staging"); Directory.CreateDirectory(uploadDir); var safeName = Guid.NewGuid().ToString("N") + ext; selectedFile = Path.Combine(uploadDir, safeName); posted.SaveAs(selectedFile); fileLabel.Text = "فایل انتخاب‌شده: " + Path.GetFileName(posted.FileName); };
-        var form = new Form { Text = article == null ? "ثبت مقاله" : "ویرایش مقاله", Width = 520, Height = 420, StartPosition = FormStartPosition.CenterScreen, RightToLeft = RightToLeft.Yes };
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(18), AutoScroll = true };
-        panel.Controls.Add(MakeLabel("عنوان مقاله")); panel.Controls.Add(title);
-        panel.Controls.Add(MakeLabel("نویسندگان")); panel.Controls.Add(authors);
-        panel.Controls.Add(MakeLabel("سال انتشار")); panel.Controls.Add(year);
-        panel.Controls.Add(MakeLabel("دسته‌بندی")); panel.Controls.Add(cat);
-        panel.Controls.Add(MakeLabel("دسترسی")); panel.Controls.Add(vis);
-        panel.Controls.Add(MakeLabel("DOI")); panel.Controls.Add(doi);
-        panel.Controls.Add(MakeLabel("فایل مقاله (PDF یا DOCX، حداکثر ۵ مگابایت)")); panel.Controls.Add(fileLabel); panel.Controls.Add(fileUpload);
-        panel.Controls.Add(MakeButton("ذخیره", () => {
-            if (string.IsNullOrWhiteSpace(title.Text) || string.IsNullOrWhiteSpace(authors.Text) || !int.TryParse(year.Text, out var yr) || cat.SelectedItem == null) { MessageBox.Show("عنوان، نویسنده، سال معتبر و دسته‌بندی الزامی است."); return; }
-            if (!string.IsNullOrWhiteSpace(doi.Text) && articles.Any(x => x.Doi == doi.Text && x.Id != (article?.Id ?? -1))) { MessageBox.Show("این DOI قبلاً ثبت شده است."); return; }
-            string storedFile = article?.File ?? "";
-            if (!string.IsNullOrWhiteSpace(selectedFile) && File.Exists(selectedFile))
+
+        var fileLabel = MakeLabel(
+            string.IsNullOrWhiteSpace(selectedFile)
+                ? "فایلی انتخاب نشده است."
+                : "فایل فعلی: " + selectedFile,
+            9);
+
+        fileLabel.ForeColor = mutedColor;
+        fileLabel.AutoSize = true;
+
+        var fileUpload = new Upload
+        {
+            Text = "انتخاب فایل PDF یا DOCX",
+            AllowedFileTypes = ".pdf,.docx",
+            MaxFileSize = 5 * 1024 * 1024,
+            Width = 360,
+            Height = 42
+        };
+
+        fileUpload.Uploading += (_, e) =>
+        {
+            if (e.FileSizes.Any(size => size > 5 * 1024 * 1024))
             {
-                var uploadDir = Application.MapPath("uploads"); Directory.CreateDirectory(uploadDir);
-                var safeName = $"{Guid.NewGuid():N}{Path.GetExtension(selectedFile).ToLowerInvariant()}"; File.Copy(selectedFile, Path.Combine(uploadDir, safeName), true); storedFile = "uploads/" + safeName;
+                e.Cancel = true;
+                MessageBox.Show("حداکثر حجم فایل ۵ مگابایت است.");
             }
-            if (article == null) { articles.Add(new Article { Id = articles.Count == 0 ? 1 : articles.Max(x => x.Id) + 1, Title = title.Text, Authors = authors.Text, Year = yr, Category = cat.SelectedItem.ToString()!, Visibility = vis.SelectedItem?.ToString() ?? "خصوصی", Status = "Active", OwnerId = currentUserId, Doi = doi.Text, File = storedFile, CreatedAt = DateTime.Now.ToString("yyyy-MM-dd") }); notifications.Add(new NotificationItem { Title = "ثبت مقاله جدید", Text = $"مقاله جدید «{title.Text}» ثبت شد.", Read = false, RecipientEmail = users.FirstOrDefault(u => u.Role == "ادمین")?.Email ?? "" }); }
-            else { article.Title = title.Text; article.Authors = authors.Text; article.Year = yr; article.Category = cat.SelectedItem.ToString()!; article.Visibility = vis.SelectedItem?.ToString() ?? "خصوصی"; article.Doi = doi.Text; article.File = storedFile; if (article.OwnerId != currentUserId) notifications.Add(new NotificationItem { Title = "ویرایش مقاله اشتراکی", Text = $"مقاله «{article.Title}» توسط گیرنده دارای سطح Edit ویرایش شد.", Read = false }); }
-            form.Close(); MessageBox.Show("اطلاعات مقاله در داده‌های نمونه ذخیره شد."); Navigate(article == null ? "مقالات من" : "جزئیات مقاله");
-        }));
-        form.Controls.Add(panel); form.ShowDialog();
+        };
+
+        fileUpload.Uploaded += (_, e) =>
+        {
+            if (e.Files.Count == 0) return;
+
+            var posted = e.Files[0];
+            var ext = Path.GetExtension(posted.FileName).ToLowerInvariant();
+
+            if (ext != ".pdf" && ext != ".docx")
+            {
+                MessageBox.Show("فقط فایل PDF و DOCX مجاز است.");
+                return;
+            }
+
+            var uploadDir = Application.MapPath("uploads/staging");
+            Directory.CreateDirectory(uploadDir);
+
+            var safeName = Guid.NewGuid().ToString("N") + ext;
+            selectedFile = Path.Combine(uploadDir, safeName);
+
+            posted.SaveAs(selectedFile);
+
+            fileLabel.Text = "فایل انتخاب‌شده: " +
+                             Path.GetFileName(posted.FileName);
+        };
+
+        // فرم اصلی
+        var form = new Form
+        {
+            Text = article == null ? "ثبت مقاله جدید" : "ویرایش مقاله",
+
+            Width = 580,
+            Height = 560,
+            MinimumSize = new Size(480, 420),
+
+            StartPosition = FormStartPosition.CenterScreen,
+            RightToLeft = RightToLeft.Yes,
+
+            BackColor = formBack,
+            ForeColor = textColor,
+
+            // رنگ نوار عنوان
+            HeaderBackColor = Color.FromArgb(91, 63, 125),
+            HeaderForeColor = Color.White
+        };
+
+        // پنل دارای اسکرول
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(22),
+            AutoScroll = true,
+            BackColor = formBack,
+            ForeColor = textColor
+        };
+
+        void AddField(string labelText, Control control)
+        {
+            var label = MakeLabel(labelText, 10);
+            label.ForeColor = textColor;
+            label.Width = 450;
+            label.Height = 25;
+
+            control.Margin = new Padding(0, 3, 0, 12);
+
+            panel.Controls.Add(label);
+            panel.Controls.Add(control);
+        }
+
+        AddField("عنوان مقاله", title);
+        AddField("نویسندگان", authors);
+        AddField("سال انتشار", year);
+        AddField("دسته‌بندی", cat);
+        AddField("نوع دسترسی", vis);
+        AddField("شناسه DOI", doi);
+
+        AddField(
+            "فایل مقاله (PDF یا DOCX، حداکثر ۵ مگابایت)",
+            fileLabel);
+
+        panel.Controls.Add(fileUpload);
+
+        // دکمه ذخیره
+        var saveButton = MakeButton("ذخیره اطلاعات مقاله", () =>
+        {
+            if (string.IsNullOrWhiteSpace(title.Text) ||
+                string.IsNullOrWhiteSpace(authors.Text) ||
+                !int.TryParse(year.Text, out var yr) ||
+                cat.SelectedItem == null)
+            {
+                MessageBox.Show(
+                    "عنوان، نویسنده، سال معتبر و دسته‌بندی الزامی است.");
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(doi.Text) &&
+                articles.Any(x =>
+                    x.Doi == doi.Text &&
+                    x.Id != (article?.Id ?? -1)))
+            {
+                MessageBox.Show("این DOI قبلاً ثبت شده است.");
+                return;
+            }
+
+            string storedFile = article?.File ?? "";
+
+            if (!string.IsNullOrWhiteSpace(selectedFile) &&
+                File.Exists(selectedFile))
+            {
+                var uploadDir = Application.MapPath("uploads");
+                Directory.CreateDirectory(uploadDir);
+
+                var safeName =
+                    $"{Guid.NewGuid():N}{Path.GetExtension(selectedFile).ToLowerInvariant()}";
+
+                File.Copy(
+                    selectedFile,
+                    Path.Combine(uploadDir, safeName),
+                    true);
+
+                storedFile = "uploads/" + safeName;
+            }
+
+            if (article == null)
+            {
+                articles.Add(new Article
+                {
+                    Id = articles.Count == 0
+                        ? 1
+                        : articles.Max(x => x.Id) + 1,
+
+                    Title = title.Text.Trim(),
+                    Authors = authors.Text.Trim(),
+                    Year = yr,
+                    Category = cat.SelectedItem.ToString()!,
+                    Visibility = vis.SelectedItem?.ToString() ?? "خصوصی",
+                    Status = "Active",
+                    OwnerId = currentUserId,
+                    Doi = doi.Text.Trim(),
+                    File = storedFile,
+                    CreatedAt = DateTime.Now.ToString("yyyy-MM-dd")
+                });
+
+                notifications.Add(new NotificationItem
+                {
+                    Title = "ثبت مقاله جدید",
+                    Text = $"مقاله جدید «{title.Text}» ثبت شد.",
+                    Read = false,
+                    RecipientEmail = users.FirstOrDefault(
+                        u => u.Role == "ادمین")?.Email ?? ""
+                });
+            }
+            else
+            {
+                article.Title = title.Text.Trim();
+                article.Authors = authors.Text.Trim();
+                article.Year = yr;
+                article.Category = cat.SelectedItem.ToString()!;
+                article.Visibility = vis.SelectedItem?.ToString() ?? "خصوصی";
+                article.Doi = doi.Text.Trim();
+                article.File = storedFile;
+
+                if (article.OwnerId != currentUserId)
+                {
+                    notifications.Add(new NotificationItem
+                    {
+                        Title = "ویرایش مقاله اشتراکی",
+                        Text = $"مقاله «{article.Title}» توسط گیرنده دارای سطح Edit ویرایش شد.",
+                        Read = false
+                    });
+                }
+            }
+
+            form.Close();
+
+            MessageBox.Show("اطلاعات مقاله در داده‌های نمونه ذخیره شد.");
+
+            Navigate(article == null ? "مقالات من" : "جزئیات مقاله");
+        }, true);
+
+        saveButton.Width = 180;
+        saveButton.Height = 42;
+        saveButton.Margin = new Padding(0, 12, 0, 15);
+
+        panel.Controls.Add(saveButton);
+
+        form.Controls.Add(panel);
+        form.ShowDialog();
     }
+
 
     private void ShowReadingList()
     {
@@ -1034,39 +1513,214 @@ public class MainPage : Page
         _body.Controls.Add(revoke);
         AddText(_body, "اشتراک‌گذاری جدید فقط از جزئیات مقاله و توسط مالک آغاز می‌شود. گیرنده امکان بازاشتراک‌گذاری ندارد.", 430, 20, 950, 45, 10);
     }
+
     private void ShowShareForm(Article article)
     {
-        if (currentUserId <= 0 || article.OwnerId != currentUserId || article.Status != "Active") { MessageBox.Show("فقط مالک مقاله فعال می‌تواند آن را به اشتراک بگذارد."); return; }
-        var f = new Form { Text = "اشتراک‌گذاری مقاله", Width = 460, Height = 330, RightToLeft = RightToLeft.Yes };
-        var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(15), WrapContents = false };
-        var recipient = new ComboBox { Width = 370, DropDownStyle = ComboBoxStyle.DropDownList };
-        foreach (var u in users.Where(u => u.Id != currentUserId && u.Role == "پژوهشگر")) recipient.Items.Add(u.Email);
-        if (recipient.Items.Count > 0) recipient.SelectedIndex = 0;
-        var level = new ComboBox { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList }; 
-        level.Items.AddRange(new object[] { "Read", "Edit" }); 
+        if (currentUserId <= 0 ||
+            article.OwnerId != currentUserId ||
+            article.Status != "Active")
+        {
+            MessageBox.Show("فقط مالک مقاله فعال می‌تواند آن را به اشتراک بگذارد.");
+            return;
+        }
+
+        // رنگ‌بندی هماهنگ با سایر فرم‌ها
+        Color formBack = Color.FromArgb(35, 38, 48);
+        Color inputBack = Color.FromArgb(55, 59, 72);
+        Color textColor = Color.FromArgb(240, 240, 245);
+        Color mutedColor = Color.FromArgb(190, 195, 205);
+
+        // انتخاب گیرنده
+        var recipient = new ComboBox
+        {
+            Width = 370,
+            Height = 34,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = inputBack,
+            ForeColor = textColor,
+            Font = new Font("Tahoma", 10)
+        };
+
+        foreach (var u in users.Where(
+            u => u.Id != currentUserId && u.Role == "پژوهشگر"))
+        {
+            recipient.Items.Add(u.Email);
+        }
+
+        if (recipient.Items.Count > 0)
+            recipient.SelectedIndex = 0;
+
+        // انتخاب سطح دسترسی
+        var level = new ComboBox
+        {
+            Width = 200,
+            Height = 34,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = inputBack,
+            ForeColor = textColor,
+            Font = new Font("Tahoma", 10)
+        };
+
+        level.Items.AddRange(new object[] { "Read", "Edit" });
         level.SelectedIndex = 0;
-        var summaryIds = new CheckedListBox { Width = 370, Height = 80 };
-        foreach (var sm in summaries.Where(x => x.ArticleId == article.Id && x.OwnerId == currentUserId)) summaryIds.Items.Add(sm.Title, true);
-        p.Controls.Add(MakeLabel("مقاله انتخاب‌شده: " + article.Title)); 
-        p.Controls.Add(MakeLabel("گیرنده (پژوهشگر ثبت‌نام‌شده)")); 
-        p.Controls.Add(recipient); 
-        p.Controls.Add(MakeLabel("سطح دسترسی")); 
-        p.Controls.Add(level); 
-        p.Controls.Add(MakeLabel("خلاصه‌های مجاز برای اشتراک")); 
-        p.Controls.Add(summaryIds);
-        p.Controls.Add(MakeButton("ثبت اشتراک", () => {
-            if (recipient.SelectedItem == null) { MessageBox.Show("گیرنده معتبر انتخاب کنید."); return; }
+
+        // انتخاب خلاصه‌های قابل اشتراک
+        var summaryIds = new CheckedListBox
+        {
+            Width = 370,
+            Height = 115,
+            BackColor = inputBack,
+            ForeColor = textColor,
+            Font = new Font("Tahoma", 9),
+            BorderStyle = BorderStyle.Solid
+        };
+
+        foreach (var sm in summaries.Where(
+            x => x.ArticleId == article.Id &&
+                 x.OwnerId == currentUserId))
+        {
+            summaryIds.Items.Add(sm.Title, true);
+        }
+
+        // فرم اصلی
+        var f = new Form
+        {
+            Text = "اشتراک‌گذاری مقاله",
+            Width = 500,
+            Height = 540,
+            MinimumSize = new Size(430, 440),
+            StartPosition = FormStartPosition.CenterScreen,
+            RightToLeft = RightToLeft.Yes,
+            BackColor = formBack,
+            ForeColor = textColor,
+
+            // سربرگ بنفش
+            HeaderBackColor = Color.FromArgb(91, 63, 125),
+            HeaderForeColor = Color.White
+        };
+
+        // پنل دارای اسکرول
+        var p = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(22),
+            AutoScroll = true,
+            BackColor = formBack,
+            ForeColor = textColor
+        };
+
+        // نمایش عنوان مقاله
+        var articleLabel = MakeLabel(
+            "مقاله انتخاب‌شده: " + article.Title, 10);
+
+        articleLabel.ForeColor = mutedColor;
+        articleLabel.Width = 420;
+        articleLabel.Height = 45;
+        articleLabel.AutoSize = false;
+
+        p.Controls.Add(articleLabel);
+
+        // افزودن فیلدها
+        void AddField(string title, Control control)
+        {
+            var label = MakeLabel(title, 10);
+            label.ForeColor = textColor;
+            label.Width = 420;
+            label.Height = 27;
+
+            control.Margin = new Padding(0, 3, 0, 15);
+
+            p.Controls.Add(label);
+            p.Controls.Add(control);
+        }
+
+        AddField("گیرنده (پژوهشگر ثبت‌نام‌شده)", recipient);
+        AddField("سطح دسترسی", level);
+        AddField("خلاصه‌های مجاز برای اشتراک", summaryIds);
+
+        // راهنمای انتخاب خلاصه‌ها
+        var hint = MakeLabel(
+            "خلاصه‌های انتخاب‌شده برای گیرنده قابل مشاهده خواهند بود.", 9);
+
+        hint.ForeColor = mutedColor;
+        hint.Width = 420;
+        hint.Height = 35;
+
+        p.Controls.Add(hint);
+
+        // دکمه ثبت اشتراک
+        var saveButton = MakeButton("ثبت اشتراک", () =>
+        {
+            if (recipient.SelectedItem == null)
+            {
+                MessageBox.Show("گیرنده معتبر انتخاب کنید.");
+                return;
+            }
+
             string email = recipient.SelectedItem.ToString()!;
-            if (shares.Any(x => x.ArticleId == article.Id && x.To == email && x.Status == "Active")) { MessageBox.Show("برای این مقاله و گیرنده، اشتراک فعال وجود دارد."); return; }
-            var shareSummaries = summaries.Where(x => x.ArticleId == article.Id && x.OwnerId == currentUserId).ToList();
-            var chosenTitles = shareSummaries.Where((sm, index) => index < summaryIds.Items.Count && summaryIds.GetItemChecked(index)).Select(sm => sm.Title);
-            shares.Add(new Share { Id = shares.Count == 0 ? 1 : shares.Max(x => x.Id) + 1, ArticleId = article.Id, From = currentUserName, To = email, Level = level.SelectedItem?.ToString() ?? "Read", Status = "Active", SharedSummaryTitles = string.Join("|", chosenTitles) });
-            notifications.Add(new NotificationItem { Title = "اشتراک مقاله", Text = $"مقاله «{article.Title}» با شما به اشتراک گذاشته شد.", Read = false, RecipientEmail = email }); 
-            f.Close(); MessageBox.Show("اشتراک ثبت شد و اعلان نمونه برای گیرنده ایجاد شد.");
-        })); 
-        f.Controls.Add(p); 
+
+            if (shares.Any(x =>
+                x.ArticleId == article.Id &&
+                x.To == email &&
+                x.Status == "Active"))
+            {
+                MessageBox.Show(
+                    "برای این مقاله و گیرنده، اشتراک فعال وجود دارد.");
+                return;
+            }
+
+            var shareSummaries = summaries
+                .Where(x =>
+                    x.ArticleId == article.Id &&
+                    x.OwnerId == currentUserId)
+                .ToList();
+
+            var chosenTitles = shareSummaries
+                .Where((sm, index) =>
+                    index < summaryIds.Items.Count &&
+                    summaryIds.GetItemChecked(index))
+                .Select(sm => sm.Title);
+
+            shares.Add(new Share
+            {
+                Id = shares.Count == 0
+                    ? 1
+                    : shares.Max(x => x.Id) + 1,
+
+                ArticleId = article.Id,
+                From = currentUserName,
+                To = email,
+                Level = level.SelectedItem?.ToString() ?? "Read",
+                Status = "Active",
+                SharedSummaryTitles = string.Join("|", chosenTitles)
+            });
+
+            notifications.Add(new NotificationItem
+            {
+                Title = "اشتراک مقاله",
+                Text = $"مقاله «{article.Title}» با شما به اشتراک گذاشته شد.",
+                Read = false,
+                RecipientEmail = email
+            });
+
+            f.Close();
+
+            MessageBox.Show(
+                "اشتراک ثبت شد و اعلان نمونه برای گیرنده ایجاد شد.");
+        }, true);
+
+        saveButton.Width = 170;
+        saveButton.Height = 42;
+        saveButton.Margin = new Padding(0, 15, 0, 15);
+
+        p.Controls.Add(saveButton);
+
+        f.Controls.Add(p);
         f.ShowDialog();
     }
+
     private void ArchiveArticle(Article article)
     {
         if (article.OwnerId != currentUserId) { MessageBox.Show("فقط مالک مقاله می‌تواند آن را بایگانی کند."); return; }
@@ -1077,48 +1731,251 @@ public class MainPage : Page
         Navigate("مقالات من");
     }
 
+
     private void ShowCommentForm(Article a)
     {
-        if (currentRole == "مهمان") { Navigate("ورود و ثبت‌نام"); return; }
-        var f = new Form { Text = "ثبت نظر عمومی", Width = 450, Height = 260, RightToLeft = RightToLeft.Yes };
-        var t = new TextBox { Multiline = true, Width = 390, Height = 110 };
-        var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(15) }; 
-        p.Controls.Add(MakeLabel("متن نظر")); 
+        if (currentRole == "مهمان")
+        {
+            Navigate("ورود و ثبت‌نام");
+            return;
+        }
+
+        // رنگ‌بندی هماهنگ با فرم ثبت مقاله
+        Color formBack = Color.FromArgb(35, 38, 48);
+        Color inputBack = Color.FromArgb(55, 59, 72);
+        Color textColor = Color.FromArgb(240, 240, 245);
+
+        // کادر نوشتن نظر
+        var t = new TextBox
+        {
+            Multiline = true,
+            Width = 390,
+            Height = 130,
+            BackColor = inputBack,
+            ForeColor = textColor,
+            Font = new Font("Tahoma", 10),
+            BorderStyle = BorderStyle.Solid
+        };
+
+        // فرم اصلی
+        var f = new Form
+        {
+            Text = "ثبت نظر عمومی",
+            Width = 480,
+            Height = 330,
+            MinimumSize = new Size(420, 280),
+            StartPosition = FormStartPosition.CenterScreen,
+            RightToLeft = RightToLeft.Yes,
+            BackColor = formBack,
+            ForeColor = textColor,
+
+            // سربرگ بنفش
+            HeaderBackColor = Color.FromArgb(91, 63, 125),
+            HeaderForeColor = Color.White
+        };
+
+        // پنل دارای اسکرول
+        var p = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(22),
+            AutoScroll = true,
+            BackColor = formBack,
+            ForeColor = textColor
+        };
+
+        // عنوان فیلد
+        var label = MakeLabel("متن نظر خود را وارد کنید", 10);
+        label.ForeColor = textColor;
+        label.Width = 400;
+        label.Height = 28;
+
+        t.Margin = new Padding(0, 5, 0, 15);
+
+        p.Controls.Add(label);
         p.Controls.Add(t);
-        p.Controls.Add(MakeButton("ثبت نظر", () => { if (string.IsNullOrWhiteSpace(t.Text)) { MessageBox.Show("متن نظر را وارد کنید."); return; } 
-            comments.Add(new CommentItem { ArticleId = a.Id, Author = currentUserName, Text = t.Text, Date = DateTime.Now.ToString("yyyy/MM/dd") }); 
-            f.Close(); 
-            ShowArticleDetails(); })); 
-        f.Controls.Add(p); 
+
+        // دکمه ثبت نظر
+        var saveButton = MakeButton("ثبت نظر", () =>
+        {
+            if (string.IsNullOrWhiteSpace(t.Text))
+            {
+                MessageBox.Show("متن نظر را وارد کنید.");
+                return;
+            }
+
+            comments.Add(new CommentItem
+            {
+                ArticleId = a.Id,
+                Author = currentUserName,
+                Text = t.Text,
+                Date = DateTime.Now.ToString("yyyy/MM/dd")
+            });
+
+            f.Close();
+            ShowArticleDetails();
+        }, true);
+
+        saveButton.Width = 150;
+        saveButton.Height = 42;
+        saveButton.Margin = new Padding(0, 10, 0, 15);
+
+        p.Controls.Add(saveButton);
+
+        f.Controls.Add(p);
         f.ShowDialog();
     }
+
+
     private void ShowFeedbackForm(Article a)
     {
-        if (currentRole == "مهمان") { Navigate("ورود و ثبت‌نام"); return; }
-        var f = new Form { Text = "ثبت بازخورد", Width = 450, Height = 300, RightToLeft = RightToLeft.Yes };
-        var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(15) };
-        var section = new ComboBox { Width = 180 }; 
-        section.Items.AddRange(new object[] { "Introduction", "Methodology", "Results", "Conclusion" }); 
+        if (currentRole == "مهمان")
+        {
+            Navigate("ورود و ثبت‌نام");
+            return;
+        }
+
+        // رنگ‌بندی هماهنگ با سایر فرم‌ها
+        Color formBack = Color.FromArgb(35, 38, 48);
+        Color inputBack = Color.FromArgb(55, 59, 72);
+        Color textColor = Color.FromArgb(240, 240, 245);
+
+        // انتخاب بخش مقاله
+        var section = new ComboBox
+        {
+            Width = 220,
+            Height = 32
+        };
+
+        section.Items.AddRange(new object[]
+        {
+        "Introduction",
+        "Methodology",
+        "Results",
+        "Conclusion"
+        });
+
         section.SelectedIndex = 0;
-        var score = new ComboBox { Width = 100 }; 
-        score.Items.AddRange(new object[] { "1", "2", "3", "4", "5" }); 
+
+        // انتخاب امتیاز
+        var score = new ComboBox
+        {
+            Width = 150,
+            Height = 32
+        };
+
+        score.Items.AddRange(new object[]
+        {
+        "1", "2", "3", "4", "5"
+        });
+
         score.SelectedItem = "5";
-        var t = new TextBox { Width = 390, Height = 80, Multiline = true };
-        p.Controls.Add(MakeLabel("بخش مقاله")); 
-        p.Controls.Add(section); 
-        p.Controls.Add(MakeLabel("امتیاز ۱ تا ۵")); 
-        p.Controls.Add(score); 
-        p.Controls.Add(t);
-        p.Controls.Add(MakeButton("ثبت بازخورد", () => { var sec = section.SelectedItem?.ToString() ?? "Introduction"; 
-            if (feedback.Any(x => x.ArticleId == a.Id && x.Section == sec && x.UserId == currentUserId)) 
-            { MessageBox.Show("برای این بخش قبلاً بازخورد ثبت شده است."); 
-                return; } 
-            feedback.Add(new FeedbackItem { ArticleId = a.Id, UserId = currentUserId, Section = sec, Score = int.Parse(score.SelectedItem?.ToString() ?? "5"), Text = t.Text }); 
-            f.Close(); 
-            ShowArticleDetails(); })); 
-        f.Controls.Add(p); 
+
+        // متن بازخورد
+        var t = new TextBox
+        {
+            Width = 390,
+            Height = 110,
+            Multiline = true,
+            BackColor = inputBack,
+            ForeColor = textColor,
+            Font = new Font("Tahoma", 10)
+        };
+
+        // تنظیم رنگ ورودی‌ها
+        foreach (var input in new Control[] { section, score })
+        {
+            input.BackColor = inputBack;
+            input.ForeColor = textColor;
+            input.Font = new Font("Tahoma", 10);
+        }
+
+        // فرم اصلی
+        var f = new Form
+        {
+            Text = "ثبت بازخورد",
+            Width = 480,
+            Height = 450,
+            MinimumSize = new Size(420, 380),
+            StartPosition = FormStartPosition.CenterScreen,
+            RightToLeft = RightToLeft.Yes,
+            BackColor = formBack,
+            ForeColor = textColor,
+
+            // سربرگ بنفش
+            HeaderBackColor = Color.FromArgb(91, 63, 125),
+            HeaderForeColor = Color.White
+        };
+
+        // پنل دارای اسکرول
+        var p = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(22),
+            AutoScroll = true,
+            BackColor = formBack,
+            ForeColor = textColor
+        };
+
+        // افزودن فیلد به فرم
+        void AddField(string title, Control control)
+        {
+            var label = MakeLabel(title, 10);
+            label.ForeColor = textColor;
+            label.Width = 400;
+            label.Height = 27;
+
+            control.Margin = new Padding(0, 3, 0, 14);
+
+            p.Controls.Add(label);
+            p.Controls.Add(control);
+        }
+
+        AddField("بخش مقاله", section);
+        AddField("امتیاز (۱ تا ۵)", score);
+        AddField("متن بازخورد", t);
+
+        // دکمه ثبت بازخورد
+        var saveButton = MakeButton("ثبت بازخورد", () =>
+        {
+            var sec = section.SelectedItem?.ToString() ?? "Introduction";
+
+            if (feedback.Any(x =>
+                x.ArticleId == a.Id &&
+                x.Section == sec &&
+                x.UserId == currentUserId))
+            {
+                MessageBox.Show("برای این بخش قبلاً بازخورد ثبت شده است.");
+                return;
+            }
+
+            feedback.Add(new FeedbackItem
+            {
+                ArticleId = a.Id,
+                UserId = currentUserId,
+                Section = sec,
+                Score = int.Parse(score.SelectedItem?.ToString() ?? "5"),
+                Text = t.Text
+            });
+
+            f.Close();
+            ShowArticleDetails();
+        }, true);
+
+        saveButton.Width = 160;
+        saveButton.Height = 42;
+        saveButton.Margin = new Padding(0, 10, 0, 15);
+
+        p.Controls.Add(saveButton);
+
+        f.Controls.Add(p);
         f.ShowDialog();
     }
+
 
     private void ShowMyComments()
     {
