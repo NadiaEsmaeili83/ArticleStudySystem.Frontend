@@ -605,13 +605,31 @@ public class MainPage : Page
         if (owner || shares.Any(sh => sh.ArticleId == a.Id && sh.To == currentUserEmail && sh.Status == "Active" && sh.Level == "Edit")) row.Controls.Add(MakeButton("ویرایش مقاله", () => ShowArticleForm(a), false));
         if (owner) { row.Controls.Add(MakeButton("اشتراک‌گذاری مقاله", () => ShowShareForm(a), false)); row.Controls.Add(MakeButton("بایگانی مقاله", () => ArchiveArticle(a), false)); }
         _body.Controls.Add(row);
+        // تعیین خلاصه‌هایی که کاربر بر اساس مالکیت یا اشتراک مجاز به مشاهده آن‌هاست
         var permittedSummaries = summaries
-            .Where(x => x.ArticleId == a.Id &&
-                (x.OwnerId == currentUserId ||
-                 shares.Any(sh => sh.ArticleId == a.Id && sh.To == currentUserEmail && sh.Status == "Active" &&
-                    (string.IsNullOrWhiteSpace(sh.SharedSummaryTitles)
-                        ? x.Shared
-                        : sh.SharedSummaryTitles.Split('|', StringSplitOptions.RemoveEmptyEntries).Contains(x.Title)))))
+            .Where(sm =>
+                sm.ArticleId == a.Id &&
+                (
+                    // مالک مقاله فقط خلاصه‌های متعلق به خودش را می‌بیند.
+                    (owner && sm.OwnerId == currentUserId)
+
+                    ||
+
+                    // گیرنده اشتراک فقط خلاصه‌های انتخاب‌شده توسط مالک را می‌بیند.
+                    shares.Any(sh =>
+                        sh.ArticleId == a.Id &&
+                        sh.To.Equals(
+                            currentUserEmail,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        sh.Status == "Active" &&
+                        !string.IsNullOrWhiteSpace(sh.SharedSummaryTitles) &&
+                        sh.SharedSummaryTitles
+                            .Split('|', StringSplitOptions.RemoveEmptyEntries)
+                            .Contains(sm.Title) &&
+                        sm.OwnerId == a.OwnerId
+                    )
+                )
+            )
             .ToList();
 
         int sectionY = 250;
@@ -720,35 +738,272 @@ public class MainPage : Page
         }
     }
 
+
     private void ShowNotes()
     {
-        ResetContent("خلاصه‌ها و یادداشت‌ها"); if (_body == null) return;
-        var a = articles.FirstOrDefault(x => x.Id == selectedArticleId && (x.OwnerId == currentUserId || shares.Any(sh => sh.ArticleId == x.Id && sh.To == currentUserEmail && sh.Status == "Active"))) ?? articles.FirstOrDefault(x => x.OwnerId == currentUserId);
-        if (a == null) { AddText(_body, "برای ثبت خلاصه یا یادداشت، ابتدا یک مقاله متعلق به خود یا مقاله اشتراکی را باز کنید.", 20); return; }
-        AddText(_body, "خلاصه‌های قابل اشتراک و یادداشت‌های شخصی در این صفحه از یکدیگر جدا هستند.", 10, 20, 930, 35);
-        AddText(_body, "خلاصه مقاله", 55, 20, 900, 28, 13, true);
-        var summaryBox = new TextBox { Multiline = true, Width = 780, Height = 100, Text = summaries.FirstOrDefault(x => x.ArticleId == a.Id && x.OwnerId == currentUserId)?.Text ?? "", Left = 20, Top = 90 };
+        ResetContent("خلاصه‌ها و یادداشت‌ها");
+        if (_body == null) return;
+
+        bool isOwner = false;
+
+        var a = articles.FirstOrDefault(x =>
+            x.Id == selectedArticleId &&
+            (
+                x.OwnerId == currentUserId ||
+                (
+                    x.Status == "Active" &&
+                    shares.Any(sh =>
+                        sh.ArticleId == x.Id &&
+                        string.Equals(sh.To, currentUserEmail, StringComparison.OrdinalIgnoreCase) &&
+                        sh.Status == "Active")
+                )
+            ));
+
+        if (a == null)
+        {
+            a = articles.FirstOrDefault(x =>
+                x.OwnerId == currentUserId &&
+                x.Status != "Archived");
+        }
+
+        if (a == null)
+        {
+            AddText(_body,
+                "برای ثبت خلاصه یا یادداشت، ابتدا یک مقاله متعلق به خود یا مقاله اشتراکی را باز کنید.",
+                20);
+            return;
+        }
+
+        isOwner = a.OwnerId == currentUserId;
+
+        var incomingShare = shares.FirstOrDefault(sh =>
+            sh.ArticleId == a.Id &&
+            string.Equals(sh.To, currentUserEmail, StringComparison.OrdinalIgnoreCase) &&
+            sh.Status == "Active");
+
+        bool canEditShared = incomingShare != null &&
+                             incomingShare.Level == "Edit";
+
+        AddText(_body, a.Title, 10, 20, 930, 32, 15, true);
+        AddText(_body,
+            "خلاصه‌های مقاله و یادداشت‌های شخصی شما در بخش‌های جداگانه مدیریت می‌شوند.",
+            48, 20, 930, 30);
+
+        int y = 90;
+
+        // خلاصه‌های انتخاب‌شده توسط مالک برای گیرنده اشتراک
+        if (!isOwner && incomingShare != null)
+        {
+            AddText(_body, "خلاصه‌های به‌اشتراک‌گذاشته‌شده",
+                y, 20, 900, 28, 13, true);
+            y += 38;
+
+            var sharedTitles = (incomingShare.SharedSummaryTitles ?? "")
+                .Split('|', StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .ToList();
+
+            var sharedSummaries = summaries
+                .Where(sm =>
+                    sm.ArticleId == a.Id &&
+                    sm.OwnerId == a.OwnerId &&
+                    sharedTitles.Any(title =>
+                        string.Equals(title, sm.Title,
+                            StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (sharedSummaries.Count == 0)
+            {
+                AddText(_body,
+                    "خلاصه‌ای برای شما به اشتراک گذاشته نشده است.",
+                    y, 25, 900, 28);
+                y += 40;
+            }
+            else
+            {
+                foreach (var sm in sharedSummaries)
+                {
+                    AddText(_body, sm.Title, y, 25, 900, 25, 11, true);
+                    y += 30;
+
+                    if (canEditShared)
+                    {
+                        var sharedBox = new TextBox
+                        {
+                            Multiline = true,
+                            Width = 780,
+                            Height = 85,
+                            Text = sm.Text,
+                            Left = 20,
+                            Top = y
+                        };
+
+                        _body.Controls.Add(sharedBox);
+                        y += 95;
+
+                        var saveShared = MakeButton(
+                            "ذخیره تغییر خلاصه مشترک",
+                            () =>
+                            {
+                                if (string.IsNullOrWhiteSpace(sharedBox.Text))
+                                {
+                                    MessageBox.Show("متن خلاصه نمی‌تواند خالی باشد.");
+                                    return;
+                                }
+
+                                sm.Text = sharedBox.Text;
+
+                                notifications.Add(new NotificationItem
+                                {
+                                    Title = "ویرایش خلاصه اشتراکی",
+                                    Text = $"خلاصه مقاله «{a.Title}» توسط گیرنده دارای سطح Edit تغییر کرد.",
+                                    Read = false,
+                                    RecipientEmail = users.FirstOrDefault(
+                                        u => u.Id == a.OwnerId)?.Email ?? ""
+                                });
+
+                                MessageBox.Show("خلاصه مشترک به‌روزرسانی شد.");
+                            },
+                            false);
+
+                        saveShared.SetBounds(20, y, 190, 36);
+                        _body.Controls.Add(saveShared);
+                        y += 48;
+                    }
+                    else
+                    {
+                        AddText(_body, sm.Text, y, 25, 900, 75, 10);
+                        y += 85;
+                    }
+                }
+            }
+
+            y += 15;
+        }
+
+        // خلاصه شخصی کاربر فعلی
+        AddText(_body, "خلاصه شخصی شما",
+            y, 20, 900, 28, 13, true);
+        y += 38;
+
+        var mySummary = summaries.FirstOrDefault(x =>
+            x.ArticleId == a.Id &&
+            x.OwnerId == currentUserId);
+
+        var summaryBox = new TextBox
+        {
+            Multiline = true,
+            Width = 780,
+            Height = 100,
+            Text = mySummary?.Text ?? "",
+            Left = 20,
+            Top = y
+        };
+
         _body.Controls.Add(summaryBox);
-        bool isOwner = a.OwnerId == currentUserId;
-        var shared = new CheckBox { Text = "این خلاصه برای گیرندگان اشتراک قابل انتخاب باشد", Checked = summaries.FirstOrDefault(x => x.ArticleId == a.Id && x.OwnerId == currentUserId)?.Shared ?? false, Left = 20, Top = 200, Width = 430, Visible = isOwner };
+        y += 110;
+
+        var shared = new CheckBox
+        {
+            Text = "این خلاصه برای گیرندگان اشتراک قابل انتخاب باشد",
+            Checked = mySummary?.Shared ?? false,
+            Left = 20,
+            Top = y,
+            Width = 430,
+            Visible = isOwner
+        };
+
         _body.Controls.Add(shared);
-        var save = MakeButton("ذخیره خلاصه", () => { var s = summaries.FirstOrDefault(x => x.ArticleId == a.Id && x.OwnerId == currentUserId); if (s == null) { s = new SummaryItem { ArticleId = a.Id, Title = a.Title, OwnerId = currentUserId }; summaries.Add(s); } s.Text = summaryBox.Text; if (isOwner) s.Shared = shared.Checked; MessageBox.Show("خلاصه شخصی شما ذخیره شد."); });
-        save.SetBounds(20, 235, 140, 38); _body.Controls.Add(save);
-        var editShare = shares.FirstOrDefault(sh => sh.ArticleId == a.Id && sh.To == currentUserEmail && sh.Status == "Active" && sh.Level == "Edit");
-        if (editShare != null) { var editable = summaries.Where(sm => sm.ArticleId == a.Id && sm.OwnerId == a.OwnerId && editShare.SharedSummaryTitles.Split('|', StringSplitOptions.RemoveEmptyEntries).Contains(sm.Title)).ToList(); 
-            int ey = 290; 
-            foreach (var sharedSummary in editable) { AddText(_body, "خلاصه به‌اشتراک‌گذاشته‌شده (دسترسی Edit)", ey, 20, 900, 26, 11, true); ey += 30; var sharedBox = new TextBox { Multiline = true, Width = 780, Height = 85, Text = sharedSummary.Text, Left = 20, Top = ey }; _body.Controls.Add(sharedBox); ey += 95; var saveShared = MakeButton("ذخیره تغییر خلاصه مشترک", () => { sharedSummary.Text = sharedBox.Text; notifications.Add(new NotificationItem { Title = "ویرایش خلاصه اشتراکی", Text = $"خلاصه مقاله «{a.Title}» توسط گیرنده دارای سطح Edit تغییر کرد.", Read = false, RecipientEmail = users.FirstOrDefault(u => u.Id == a.OwnerId)?.Email ?? "" }); MessageBox.Show("خلاصه مشترک به‌روزرسانی شد."); }, false); saveShared.SetBounds(20, ey, 180, 36); _body.Controls.Add(saveShared); ey += 48; } }
-        AddText(_body, "یادداشت شخصی (فقط برای نویسنده)", 500, 20, 900, 28, 13, true);
-        var noteBox = new TextBox { Multiline = true, Width = 780, Height = 100, Text = notes.FirstOrDefault(x => x.ArticleId == a.Id && x.OwnerId == currentUserId)?.Text ?? "", Left = 20, Top = 535 };
+
+        if (isOwner)
+            y += 35;
+
+        var save = MakeButton("ذخیره خلاصه شخصی", () =>
+        {
+            if (string.IsNullOrWhiteSpace(summaryBox.Text))
+            {
+                MessageBox.Show("لطفاً متن خلاصه را وارد کنید.");
+                return;
+            }
+
+            var s = summaries.FirstOrDefault(x =>
+                x.ArticleId == a.Id &&
+                x.OwnerId == currentUserId);
+
+            if (s == null)
+            {
+                s = new SummaryItem
+                {
+                    ArticleId = a.Id,
+                    Title = a.Title,
+                    OwnerId = currentUserId
+                };
+
+                summaries.Add(s);
+            }
+
+            s.Text = summaryBox.Text.Trim();
+
+            if (isOwner)
+                s.Shared = shared.Checked;
+
+            MessageBox.Show("خلاصه شخصی شما ذخیره شد.");
+        });
+
+        save.SetBounds(20, y, 160, 38);
+        _body.Controls.Add(save);
+
+        y += 65;
+
+        // یادداشت خصوصی کاربر فعلی
+        AddText(_body, "یادداشت شخصی (فقط برای شما)",
+            y, 20, 900, 28, 13, true);
+        y += 38;
+
+        var myNote = notes.FirstOrDefault(x =>
+            x.ArticleId == a.Id &&
+            x.OwnerId == currentUserId);
+
+        var noteBox = new TextBox
+        {
+            Multiline = true,
+            Width = 780,
+            Height = 100,
+            Text = myNote?.Text ?? "",
+            Left = 20,
+            Top = y
+        };
+
         _body.Controls.Add(noteBox);
-        var saveNote = MakeButton("ذخیره یادداشت خصوصی", () => { var n = notes.FirstOrDefault(x => x.ArticleId == a.Id && x.OwnerId == currentUserId); 
-            if (n == null) { n = new NoteItem { ArticleId = a.Id, OwnerId = currentUserId }; 
-                notes.Add(n); } 
-            n.Text = noteBox.Text; 
-            MessageBox.Show("یادداشت خصوصی ذخیره شد و با گیرندگان اشتراک‌گذاری نمی‌شود."); });
-        saveNote.SetBounds(20, 645, 180, 38); 
+        y += 110;
+
+        var saveNote = MakeButton("ذخیره یادداشت خصوصی", () =>
+        {
+            var n = notes.FirstOrDefault(x =>
+                x.ArticleId == a.Id &&
+                x.OwnerId == currentUserId);
+
+            if (n == null)
+            {
+                n = new NoteItem
+                {
+                    ArticleId = a.Id,
+                    OwnerId = currentUserId
+                };
+
+                notes.Add(n);
+            }
+
+            n.Text = noteBox.Text;
+
+            MessageBox.Show(
+                "یادداشت خصوصی ذخیره شد و با گیرندگان اشتراک‌گذاری نمی‌شود.");
+        });
+
+        saveNote.SetBounds(20, y, 180, 38);
         _body.Controls.Add(saveNote);
     }
+
 
     private void ShowShares()
     {
